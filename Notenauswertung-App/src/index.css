@@ -8316,3 +8316,138 @@ tbody tr:hover td.gfs-gehalten-td--checked {
   border-radius: 4px;
 }
 
+/* ==========================================================================
+   Fachpresets (Allgemeine Einstellungen)
+   ========================================================================== */
+
+.subject-presets-wrap {
+  position: relative;
+  display: inline-block;
+}
+
+.subject-presets-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-weight: 500;
+}
+
+.subject-presets-dropdown {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  width: 330px;
+  max-width: min(340px, calc(100vw - 2rem));
+  z-index: 150;
+  padding: 0.75rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.18), 0 2px 6px rgba(0, 0, 0, 0.08);
+  border-radius: var(--radius);
+  animation: phixPresetsFadeIn 0.15s ease-out;
+}
+
+@keyframes phixPresetsFadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.subject-presets-header {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  padding-bottom: 0.45rem;
+  border-bottom: 1px solid var(--border);
+}
+
+.subject-presets-title {
+  font-size: 0.85rem;
+  font-weight: 700;
+  color: var(--text-main);
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+
+.subject-presets-subtitle {
+  font-size: 0.75rem;
+  color: var(--text-muted);
+  line-height: 1.35;
+}
+
+.subject-presets-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.subject-preset-item {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  padding: 0.6rem 0.75rem;
+  border-radius: calc(var(--radius) - 2px);
+  background: var(--surface-hover, hsl(var(--muted) / 0.35));
+  border: 1px solid transparent;
+  cursor: pointer;
+  text-align: left;
+  transition: all 0.15s ease;
+  width: 100%;
+}
+
+.subject-preset-item:hover,
+.subject-preset-item:focus-visible {
+  background: hsl(var(--primary) / 0.12);
+  border-color: hsl(var(--primary) / 0.35);
+  transform: translateY(-1px);
+}
+
+.subject-preset-item-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.subject-preset-item-name {
+  font-size: 0.95rem;
+  font-weight: 600;
+  color: var(--text-main);
+}
+
+.subject-preset-item-badge {
+  font-size: 0.725rem;
+  font-weight: 600;
+  padding: 0.15rem 0.45rem;
+  border-radius: 9999px;
+  background: hsl(var(--primary) / 0.15);
+  color: var(--primary);
+  white-space: nowrap;
+}
+
+.subject-preset-item-desc {
+  font-size: 0.75rem;
+  color: var(--text-muted);
+  line-height: 1.35;
+}
+
+.preset-applied-banner {
+  padding: 0.6rem 0.85rem;
+  border-radius: var(--radius);
+  background: hsl(var(--primary) / 0.12);
+  border: 1px solid hsl(var(--primary) / 0.3);
+  color: var(--text-main);
+  font-size: 0.875rem;
+  margin-bottom: 1rem;
+  animation: phixPresetsFadeIn 0.2s ease-out;
+}
+
+

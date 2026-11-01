@@ -4,6 +4,15 @@
  */
 export const CHANGELOG_ITEMS = [
   {
+    build: 573,
+    date: '01.11.2026',
+    title: 'Fachpresets in den allgemeinen Einstellungen',
+    highlights: [
+      'Neuer Button „Fachpresets“ unter Allgemeine Einstellungen zum schnellen Vorbelegen von Fächern.',
+      'Erstes Fachpreset „Physik“ mit 2 Wochenstunden, 2:1 Gewichtung (Schriftlich:Mündlich) und aktiver GFS-Option.',
+    ],
+  },
+  {
     build: 572,
     date: '01.11.2026',
     title: 'Neue & vorangelegte Notenbereiche inaktiv als Standard',

@@ -4,6 +4,12 @@ Kurzbeschreibung der wesentlichen Änderungen pro **Build** (`PHIX_BUILD` in [`A
 
 Ältere Builds (vor 434): siehe Git-Historie (`git log --oneline`).
 
+## Build 573 (2026-11-01)
+
+Fachpresets in den allgemeinen Einstellungen:
+- **Button „Fachpresets“**: Unter „Allgemeine Einstellungen“ (Reiter „Klasse“) wurde ein Button mit Ausklappmenü für Fachpresets hinzugefügt.
+- **Preset „Physik“**: Vorbelegung von Fach („Physik“), Wochenstunden (2), aktiver Checkbox „GFS werden angenommen“ (alle übrigen Checkboxen deaktiviert) sowie Gewichtung von Schriftlich : Mündlich auf 2:1.
+
 ## Build 572 (2026-11-01)
 
 Standardmäßige Inaktivierung neuer und vorangelegter Leistungsbereiche:

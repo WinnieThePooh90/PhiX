@@ -1,5 +1,6 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { createPortal } from 'react-dom';
+import { ChevronDown, Sparkles, CheckCircle } from 'lucide-react';
 import { useData } from '../store/DataContext';
 import { useDialog } from '../components/PhixDialog';
 import {
@@ -18,6 +19,7 @@ import DeferredNumberInput from '../components/DeferredNumberInput';
 import { showTestsInWeightingRatio, isTestsWeightComputed, resolveCourseWeighting, formatComputedTestsWeight, describeTestsPerKlausurWeighting, patchAdvancedWeightingToggle, resolveReferatModeToggle } from '../utils/courseWeightingOptions';
 import { selectInputOnFocus } from '../utils/selectOnFocus';
 import { findMissingCustomGradingKeysForReactivation, isCourseArchived } from '../utils/courseArchive';
+import { SUBJECT_PRESETS } from '../data/subjectPresets';
 
 const ROSTER_GRADES = [5, 6, 7, 8, 9, 10, 11, 12, 13];
 
@@ -71,6 +73,61 @@ export default function SettingsView() {
   const [deleteModalOpen, setDeleteModalOpen] = useState(false);
   const [archivingCourse, setArchivingCourse] = useState(false);
   const [reactivatingCourse, setReactivatingCourse] = useState(false);
+  const [presetsOpen, setPresetsOpen] = useState(false);
+  const [presetNotice, setPresetNotice] = useState(null);
+  const presetsWrapRef = useRef(null);
+
+  useEffect(() => {
+    if (!presetsOpen) return;
+    const handleClickOutside = (e) => {
+      if (presetsWrapRef.current && !presetsWrapRef.current.contains(e.target)) {
+        setPresetsOpen(false);
+      }
+    };
+    const handleKeyDown = (e) => {
+      if (e.key === 'Escape') setPresetsOpen(false);
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside);
+      document.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [presetsOpen]);
+
+  useEffect(() => {
+    if (!presetNotice) return;
+    const t = setTimeout(() => setPresetNotice(null), 5000);
+    return () => clearTimeout(t);
+  }, [presetNotice]);
+
+  const handleApplyPreset = async (preset) => {
+    setPresetsOpen(false);
+    if (!preset?.values) return;
+
+    if (config?.kursstufe === true && preset.values.kursstufe === false) {
+      const prev = normalizeCourseGradeSystem(config?.gradeSystem);
+      if (isPointsBasedGradeSystem(prev)) {
+        const ok = await confirmGradeSystemChange();
+        if (!ok) return;
+        await migrateGradingSystem(prev, 'classic');
+      }
+    }
+
+    setConfig((prev) => ({
+      ...prev,
+      ...preset.values,
+      weighting: {
+        ...(prev?.weighting || {}),
+        ...preset.values.weighting,
+      },
+      ...(config?.kursstufe === true && preset.values.kursstufe === false
+        ? { gradeSystem: 'classic' }
+        : {}),
+    }));
+
+    setPresetNotice(`Preset „${preset.name}“ wurde angewendet.`);
+  };
 
   const classFieldForGrade = config?.className || config?.class;
   const parsedClassGrade = useMemo(() => parseGradeFromClassCell(classFieldForGrade), [classFieldForGrade]);
@@ -469,7 +526,56 @@ export default function SettingsView() {
         : null}
       <div className="flex justify-between items-center mb-4 gap-3 flex-wrap">
         <h2 style={{ margin: 0 }}>Allgemeine Einstellungen</h2>
-        <div className="flex gap-2 flex-wrap">
+        <div className="flex gap-2 flex-wrap items-center">
+          <div className="subject-presets-wrap" ref={presetsWrapRef}>
+            <button
+              type="button"
+              className="tab secondary course-archived-allow subject-presets-btn"
+              disabled={isCourseArchived(config)}
+              onClick={() => setPresetsOpen((o) => !o)}
+              aria-haspopup="menu"
+              aria-expanded={presetsOpen}
+              title="Fachpresets auswählen"
+            >
+              <Sparkles size={15} aria-hidden />
+              <span>Fachpresets</span>
+              <ChevronDown
+                size={14}
+                style={{
+                  transform: presetsOpen ? 'rotate(180deg)' : 'none',
+                  transition: 'transform 0.15s ease',
+                }}
+                aria-hidden
+              />
+            </button>
+            {presetsOpen && (
+              <div className="subject-presets-dropdown glass-panel" role="menu" aria-label="Fachpresets">
+                <div className="subject-presets-header">
+                  <span className="subject-presets-title">Fachpreset auswählen</span>
+                  <span className="subject-presets-subtitle">
+                    Wähle ein Fach, um Voreinstellungen für Wochenstunden, Gewichtung und Optionen zu laden.
+                  </span>
+                </div>
+                <div className="subject-presets-list">
+                  {SUBJECT_PRESETS.map((preset) => (
+                    <button
+                      key={preset.id}
+                      type="button"
+                      className="subject-preset-item"
+                      role="menuitem"
+                      onClick={() => handleApplyPreset(preset)}
+                    >
+                      <div className="subject-preset-item-top">
+                        <strong className="subject-preset-item-name">{preset.name}</strong>
+                        {preset.badge && <span className="subject-preset-item-badge">{preset.badge}</span>}
+                      </div>
+                      {preset.details && <span className="subject-preset-item-desc">{preset.details}</span>}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
           {!isCourseArchived(config) ? (
             <button
               type="button"
@@ -494,6 +600,24 @@ export default function SettingsView() {
           </button>
         </div>
       </div>
+
+      {presetNotice && (
+        <div className="preset-applied-banner flex items-center justify-between" role="status">
+          <div className="flex items-center gap-2">
+            <CheckCircle size={16} style={{ color: 'var(--primary)', flexShrink: 0 }} aria-hidden />
+            <span>{presetNotice}</span>
+          </div>
+          <button
+            type="button"
+            className="btn-ghost"
+            onClick={() => setPresetNotice(null)}
+            style={{ padding: '0.15rem 0.4rem', fontSize: '0.8rem', cursor: 'pointer', background: 'transparent', border: 'none' }}
+            aria-label="Hinweis schließen"
+          >
+            ✕
+          </button>
+        </div>
+      )}
 
       {isCourseArchived(config) ? (
         <p className="course-archived-settings-hint text-muted mb-6" role="status">
