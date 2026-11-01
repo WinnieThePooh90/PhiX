@@ -4,6 +4,15 @@
  */
 export const CHANGELOG_ITEMS = [
   {
+    build: 569,
+    date: '01.11.2026',
+    title: 'Referat-Gewichtung in BW & Hinweismeldung',
+    highlights: [
+      'Standardmäßige Wertung von Referaten wie mündlich und Tausch der Optionsreihenfolge in den erweiterten Gewichtungseinstellungen.',
+      'Hinweismeldung beim Auswählen von „Referat wie Klausur werten“ mit Bestätigungsabfrage (Abbrechen / Ignorieren) sowie orangenem Achtung-Symbol.',
+    ],
+  },
+  {
     build: 567,
     date: '30.10.2026',
     title: 'Changelog-Button im Login-Fenster',

@@ -1,7 +1,13 @@
 import React from 'react';
+import { AlertTriangle } from 'lucide-react';
 import PhixCheckboxOption from './PhixCheckboxOption';
 import DeferredNumberInput from './DeferredNumberInput';
-import { REFERAT_WEIGHTING_MODES, getReferatWeightingMode } from '../utils/courseWeightingOptions';
+import { useDialog } from './PhixDialog';
+import {
+  REFERAT_WEIGHTING_MODES,
+  getReferatWeightingMode,
+  REFERAT_EXAM_BW_WARNING,
+} from '../utils/courseWeightingOptions';
 
 export default function AdvancedWeightingSettings({
   advancedEnabled,
@@ -17,7 +23,7 @@ export default function AdvancedWeightingSettings({
   testsWritten = true,
   referateAccepted = false,
   referatAsExam = false,
-  referatAsOral = false,
+  referatAsOral = true,
   referatWrittenPercentEnabled = false,
   referatWrittenPercent = 100,
   onReferatWrittenPercentChange,
@@ -29,6 +35,7 @@ export default function AdvancedWeightingSettings({
   onReferatFinalPercentChange,
   onReferatModeChange,
 }) {
+  const { showConfirm, showAlert } = useDialog();
   const testsOptionsDisabled = testsWritten === false;
   const referateOptionsDisabled = referateAccepted === false;
 
@@ -42,6 +49,35 @@ export default function AdvancedWeightingSettings({
 
   const handleReferatModeToggle = (mode) => (e) => {
     onReferatModeChange?.(mode, e.target.checked);
+  };
+
+  const handleReferatExamClick = async (e) => {
+    if (referatMode !== REFERAT_WEIGHTING_MODES.EXAM) {
+      e.preventDefault();
+      const confirmed = await showConfirm(REFERAT_EXAM_BW_WARNING, {
+        title: 'Achtung',
+        confirmLabel: 'Ignorieren',
+        cancelLabel: 'Abbrechen',
+      });
+      if (confirmed) {
+        onReferatModeChange?.(REFERAT_WEIGHTING_MODES.EXAM, true);
+      }
+    }
+  };
+
+  const handleReferatExamChange = (e) => {
+    if (!e.target.checked) {
+      onReferatModeChange?.(REFERAT_WEIGHTING_MODES.EXAM, false);
+    }
+  };
+
+  const handleWarningInfoClick = (e) => {
+    e?.preventDefault?.();
+    e?.stopPropagation?.();
+    showAlert(REFERAT_EXAM_BW_WARNING, {
+      title: 'Achtung',
+      confirmLabel: 'Verstanden',
+    });
   };
 
   const stopCheckboxToggle = (e) => {
@@ -116,20 +152,46 @@ export default function AdvancedWeightingSettings({
           <div className="settings-advanced-weighting-column">
             <h4 className="settings-advanced-weighting-column__title">Referate</h4>
             <PhixCheckboxOption
-              checked={referatMode === REFERAT_WEIGHTING_MODES.EXAM}
-              onChange={handleReferatModeToggle(REFERAT_WEIGHTING_MODES.EXAM)}
-              disabled={referateOptionsDisabled}
-              className="settings-advanced-weighting-option"
-            >
-              Referat wie Klausur werten
-            </PhixCheckboxOption>
-            <PhixCheckboxOption
               checked={referatMode === REFERAT_WEIGHTING_MODES.ORAL}
               onChange={handleReferatModeToggle(REFERAT_WEIGHTING_MODES.ORAL)}
               disabled={referateOptionsDisabled}
               className="settings-advanced-weighting-option"
             >
               Referat wie mündlich werten
+            </PhixCheckboxOption>
+            <PhixCheckboxOption
+              checked={referatMode === REFERAT_WEIGHTING_MODES.EXAM}
+              onChange={handleReferatExamChange}
+              onClick={handleReferatExamClick}
+              disabled={referateOptionsDisabled}
+              className="settings-advanced-weighting-option"
+            >
+              <span className="settings-referat-exam-label">
+                Referat wie Klausur werten
+                {referatMode === REFERAT_WEIGHTING_MODES.EXAM ? (
+                  <span
+                    role="button"
+                    tabIndex={0}
+                    className="settings-referat-warning-btn"
+                    onClick={handleWarningInfoClick}
+                    onMouseDown={(e) => {
+                      e.preventDefault();
+                      e.stopPropagation();
+                    }}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
+                        e.stopPropagation();
+                        handleWarningInfoClick(e);
+                      }
+                    }}
+                    title="Hinweis zu Referat wie Klausur anzeigen"
+                    aria-label="Hinweis zu Referat wie Klausur anzeigen"
+                  >
+                    <AlertTriangle size={15} strokeWidth={2.5} aria-hidden="true" />
+                  </span>
+                ) : null}
+              </span>
             </PhixCheckboxOption>
             <PhixCheckboxOption
               checked={referatMode === REFERAT_WEIGHTING_MODES.WRITTEN_PERCENT}

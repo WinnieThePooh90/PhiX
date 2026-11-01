@@ -4,6 +4,13 @@ Kurzbeschreibung der wesentlichen Änderungen pro **Build** (`PHIX_BUILD` in [`A
 
 Ältere Builds (vor 434): siehe Git-Historie (`git log --oneline`).
 
+## Build 569 (2026-11-01)
+
+Referat-Gewichtung und BW-Hinweismeldung in den erweiterten Kurseinstellungen:
+- **Mündliche Wertung als Standard**: In den erweiterten Gewichtungseinstellungen steht „Referat wie mündlich werten“ nun an erster Stelle und ist standardmäßig ausgewählt.
+- **Hinweismeldung zu Baden-Württemberg**: Beim Aktivieren von „Referat wie Klausur werten“ erscheint ein Dialog mit Hinweis auf die BW-Regelung (GFS vs. Klausur) mit den Optionen „Abbrechen“ und „Ignorieren“.
+- **Achtung-Symbol**: Bei aktiver Klausurwertung wird daneben ein orangenes Warnsymbol angezeigt, das den Hinweis per Klick mit „Verstanden“ erneut anzeigt.
+
 ## Build 567 (2026-10-30)
 
 Changelog-Button und Versionsverlauf im Login-Fenster:

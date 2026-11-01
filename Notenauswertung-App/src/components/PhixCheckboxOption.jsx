@@ -8,6 +8,7 @@ export default function PhixCheckboxOption({
   checked,
   defaultChecked,
   onChange,
+  onClick,
   disabled = false,
   children,
   wrap = false,
@@ -16,6 +17,7 @@ export default function PhixCheckboxOption({
   name,
   title,
   'aria-label': ariaLabel,
+  ...rest
 }) {
   return (
     <label
@@ -29,8 +31,10 @@ export default function PhixCheckboxOption({
         checked={checked}
         defaultChecked={defaultChecked}
         onChange={onChange}
+        onClick={onClick}
         disabled={disabled}
         aria-label={ariaLabel}
+        {...rest}
       />
       <span>{children}</span>
     </label>

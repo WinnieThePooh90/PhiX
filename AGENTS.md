@@ -12,3 +12,5 @@
 ## Automatische Versionserhöhung bei Programmänderungen
 - **Versionsnummer & Zeitstempel inkrementieren**: Bei jedem Prompt/Auftrag, der eine Änderung am Programm vornimmt, muss die Versionsnummer um 1 erhöht werden und der Zeitstempel entsprechend auf das aktuelle Datum/Uhrzeit (im ISO 8601-Format mit Zeitzone, z. B. `2026-08-09T10:55:00+02:00`) gesetzt werden. Die Buildnummer muss auch im Programm angepasst werden: auf der Login-Seite und unter Info.
 
+## Changelog
+- **Changelog im Loginfenster anpassen**: Bei jedem Prompt/Auftrag, der eine Änderung am Programm vornimmt, muss der Changelog im Loginfenster an die Versionsnummer und den Zeitstempel angepasst werden und mit einem kurzen Satz die Änderungen beschrieben werden.

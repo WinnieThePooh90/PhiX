@@ -32,20 +32,23 @@ export function includeTestsInFinalWeight(config) {
   return !usesTestsAsHalfExam(config) && !usesTestsAsOral(config);
 }
 
+export const REFERAT_EXAM_BW_WARNING =
+  'Achtung: In Baden-Württemberg dürfen nur GFS wie eine schriftliche Note gewichtet werden. Das Gewichten von Referaten wie eine Klausur ist streng genommen nicht gestattet.';
+
 /** Gehaltene Referate zählen im Schriftlich-Durchschnitt wie Klausuren. */
 export function usesReferatAsExam(config) {
   if (!config || config.referateAccepted !== true) return false;
-  if (config.referatAsOral === true) return false;
-  if (config.referatWrittenPercentEnabled === true) return false;
-  if (config.referatOralPercentEnabled === true) return false;
-  if (config.referatFinalPercentEnabled === true) return false;
-  return true;
+  return config.referatAsExam === true;
 }
 
 /** Gehaltene Referate zählen im Mündlich-Durchschnitt wie mündliche Noten. */
 export function usesReferatAsOral(config) {
   if (!config || config.referateAccepted !== true) return false;
-  return config.referatAsOral === true;
+  if (config.referatAsExam === true) return false;
+  if (config.referatWrittenPercentEnabled === true) return false;
+  if (config.referatOralPercentEnabled === true) return false;
+  if (config.referatFinalPercentEnabled === true) return false;
+  return true;
 }
 
 /** Referat-Einträge für Schriftlich (leer, wenn nicht als Klausur gewertet). */
@@ -127,21 +130,21 @@ export function effectiveReferatEntriesForFinalPercentGrading(config, referatEnt
 }
 
 export const REFERAT_WEIGHTING_MODES = {
-  EXAM: 'exam',
   ORAL: 'oral',
+  EXAM: 'exam',
   WRITTEN_PERCENT: 'writtenPercent',
   ORAL_PERCENT: 'oralPercent',
   FINAL_PERCENT: 'finalPercent',
 };
 
-/** Aktiver Referat-Gewichtungsmodus (Standard: Klausur). */
+/** Aktiver Referat-Gewichtungsmodus (Standard: mündlich). */
 export function getReferatWeightingMode(config) {
-  if (!config) return REFERAT_WEIGHTING_MODES.EXAM;
-  if (config.referatAsOral === true) return REFERAT_WEIGHTING_MODES.ORAL;
+  if (!config) return REFERAT_WEIGHTING_MODES.ORAL;
+  if (config.referatAsExam === true) return REFERAT_WEIGHTING_MODES.EXAM;
   if (config.referatWrittenPercentEnabled === true) return REFERAT_WEIGHTING_MODES.WRITTEN_PERCENT;
   if (config.referatOralPercentEnabled === true) return REFERAT_WEIGHTING_MODES.ORAL_PERCENT;
   if (config.referatFinalPercentEnabled === true) return REFERAT_WEIGHTING_MODES.FINAL_PERCENT;
-  return REFERAT_WEIGHTING_MODES.EXAM;
+  return REFERAT_WEIGHTING_MODES.ORAL;
 }
 
 /** Setzt genau einen Referat-Gewichtungsmodus (alle anderen aus). */
@@ -154,8 +157,8 @@ export function patchReferatWeightingMode(mode, prev = {}) {
     referatFinalPercentEnabled: false,
   };
   switch (mode) {
-    case REFERAT_WEIGHTING_MODES.ORAL:
-      return { ...off, referatAsOral: true };
+    case REFERAT_WEIGHTING_MODES.EXAM:
+      return { ...off, referatAsExam: true };
     case REFERAT_WEIGHTING_MODES.WRITTEN_PERCENT:
       return {
         ...off,
@@ -174,16 +177,16 @@ export function patchReferatWeightingMode(mode, prev = {}) {
         referatFinalPercentEnabled: true,
         referatFinalPercent: Number(prev.referatFinalPercent) > 0 ? prev.referatFinalPercent : 50,
       };
-    case REFERAT_WEIGHTING_MODES.EXAM:
+    case REFERAT_WEIGHTING_MODES.ORAL:
     default:
-      return { ...off, referatAsExam: true };
+      return { ...off, referatAsOral: true };
   }
 }
 
-/** Checkbox-Umschaltung: bei Abwahl → wieder „Referat als Klausur“. */
+/** Checkbox-Umschaltung: bei Abwahl → wieder „Referat wie mündlich“. */
 export function resolveReferatModeToggle(mode, checked, prev = {}) {
   if (checked) return patchReferatWeightingMode(mode, prev);
-  return patchReferatWeightingMode(REFERAT_WEIGHTING_MODES.EXAM, prev);
+  return patchReferatWeightingMode(REFERAT_WEIGHTING_MODES.ORAL, prev);
 }
 
 /** Für Berechnungsfunktionen mit Einzelflags statt Config-Objekt. */
@@ -277,7 +280,7 @@ export function restoreAdvancedWeightingFromStash(stash) {
       testsPerKlausurEnabled: false,
       testsPerKlausur: 10,
       referatAsExam: false,
-      referatAsOral: false,
+      referatAsOral: true,
       referatWrittenPercentEnabled: false,
       referatWrittenPercent: 100,
       referatOralPercentEnabled: false,
@@ -287,13 +290,19 @@ export function restoreAdvancedWeightingFromStash(stash) {
     };
   }
   const x = Number(stash.testsPerKlausur);
+  const isExam = stash.referatAsExam === true;
+  const isWrittenPct = stash.referatWrittenPercentEnabled === true;
+  const isOralPct = stash.referatOralPercentEnabled === true;
+  const isFinalPct = stash.referatFinalPercentEnabled === true;
+  const isOral = stash.referatAsOral === true || (!isExam && !isWrittenPct && !isOralPct && !isFinalPct);
+
   return {
     testsAsHalfExam: stash.testsAsHalfExam === true,
     testsAsOral: stash.testsAsOral === true,
     testsPerKlausurEnabled: stash.testsPerKlausurEnabled === true,
     testsPerKlausur: Number.isFinite(x) && x >= 1 ? Math.min(99, Math.round(x)) : 10,
-    referatAsExam: stash.referatAsExam === true,
-    referatAsOral: stash.referatAsOral === true,
+    referatAsExam: isExam,
+    referatAsOral: isOral,
     referatWrittenPercentEnabled: stash.referatWrittenPercentEnabled === true,
     referatWrittenPercent: (() => {
       const pct = Number(stash.referatWrittenPercent);

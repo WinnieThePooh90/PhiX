@@ -742,8 +742,8 @@ export default function SettingsView() {
                   onChange={(e) => setConfig((c) => ({
                     ...c,
                     referateAccepted: e.target.checked,
-                    referatAsExam: e.target.checked ? true : false,
-                    referatAsOral: false,
+                    referatAsExam: false,
+                    referatAsOral: e.target.checked ? true : false,
                     referatWrittenPercentEnabled: false,
                     referatOralPercentEnabled: false,
                     referatFinalPercentEnabled: false,

@@ -3203,6 +3203,51 @@ tfoot td {
   padding: 0.2rem 0.35rem;
 }
 
+.settings-referat-exam-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.settings-referat-warning-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0.15rem;
+  border: none;
+  background: transparent;
+  color: #ea580c;
+  cursor: pointer;
+  border-radius: var(--radius-sm, 4px);
+  line-height: 1;
+  vertical-align: middle;
+  transition: transform 0.15s ease, color 0.15s ease, background-color 0.15s ease;
+}
+
+.settings-referat-warning-btn:hover {
+  color: #f97316;
+  background-color: hsl(25 95% 50% / 0.15);
+  transform: scale(1.15);
+}
+
+.settings-referat-warning-btn:active {
+  transform: scale(0.95);
+}
+
+.settings-referat-warning-btn:focus-visible {
+  outline: 2px solid #f97316;
+  outline-offset: 1px;
+}
+
+[data-theme="dark"] .settings-referat-warning-btn {
+  color: #fb923c;
+}
+
+[data-theme="dark"] .settings-referat-warning-btn:hover {
+  color: #fdba74;
+  background-color: hsl(25 95% 50% / 0.25);
+}
+
 .weighting-ratio-grid input.weighting-ratio-grid__tests-computed,
 .weighting-ratio-grid input.weighting-ratio-grid__tests-computed:disabled {
   opacity: 0.7;
