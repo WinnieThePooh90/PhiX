@@ -4,6 +4,15 @@
  */
 export const CHANGELOG_ITEMS = [
   {
+    build: 570,
+    date: '01.11.2026',
+    title: 'Übersicht mit kompakten Details exportieren',
+    highlights: [
+      'Neues Export-Feature „Übersicht mit kompakten Details exportieren“ im Bereich Übersicht (PDF und Excel).',
+      'Kompakte Darstellung mit maximal 8 Schülern pro DIN-A4-Seite (je 2 nebeneinander) mit Schülername, aktueller Gesamtnote und Notenverlauf.',
+    ],
+  },
+  {
     build: 569,
     date: '01.11.2026',
     title: 'Referat-Gewichtung in BW & Hinweismeldung',

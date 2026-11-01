@@ -12,6 +12,7 @@ import {
   referatExportFilename,
   summaryOverviewExportFilename,
   summaryOverviewDetailsExportFilename,
+  summaryOverviewCompactDetailsExportFilename,
   testExportFilename,
   gradingKeyExportFilename,
   gradingKeysAllExportFilename,
@@ -39,6 +40,8 @@ import {
 import { exportSeatingPlanXlsx, exportSeatingPlanPdf } from '../utils/seatingPlanExport';
 import { exportAllStudentsOverviewPdf } from '../utils/studentOverviewPdfExport';
 import { exportAllStudentsOverviewXlsx } from '../utils/studentOverviewXlsxExport';
+import { exportAllStudentsOverviewCompactPdf } from '../utils/studentOverviewCompactPdfExport';
+import { exportAllStudentsOverviewCompactXlsx } from '../utils/studentOverviewCompactXlsxExport';
 
 function courseLabel(course) {
   if (!course) return '';
@@ -271,6 +274,37 @@ export default function ExportView({ focusSection, onFocusConsumed }) {
       return filename;
     });
 
+  const exportSummaryCompact = (format) =>
+    runExport(`summary-compact-details-${format}`, async () => {
+      const filename = summaryOverviewCompactDetailsExportFilename(config, format);
+      if (format === 'pdf') {
+        exportAllStudentsOverviewCompactPdf({
+          students,
+          config,
+          exams,
+          orals,
+          tests,
+          projects,
+          gfsEntries,
+          referatEntries,
+          filename,
+        });
+      } else {
+        await exportAllStudentsOverviewCompactXlsx({
+          students,
+          config,
+          exams,
+          orals,
+          tests,
+          projects,
+          gfsEntries,
+          referatEntries,
+          filename,
+        });
+      }
+      return filename;
+    });
+
   const exportExam = (examId, format) =>
     runExport(`exam-${examId}-${format}`, async () => {
       const exam = exams[examId];
@@ -455,6 +489,7 @@ export default function ExportView({ focusSection, onFocusConsumed }) {
           <p className="program-view-panel-text text-muted" style={{ margin: 0 }}>
             Tabelle aus dem Reiter <strong>Übersicht</strong> (Schriftlich, Mündlich, Tests, Endnoten).
             Mit Details: je Schüler die Aufschlüsselung nach Halbjahr 1, Halbjahr 2 und Gesamt.
+            Mit kompakten Details: je Schüler nur der Notenverlauf mit Gesamtnote (maximal 8 Schüler pro DIN-A4-Seite).
           </p>
           <div className="export-item-list">
             <ExportFormatButtons
@@ -472,6 +507,14 @@ export default function ExportView({ focusSection, onFocusConsumed }) {
               exportKey="summary-details"
               onExcel={() => exportSummary('xlsx', true)}
               onPdf={() => exportSummary('pdf', true)}
+            />
+            <ExportFormatButtons
+              label="Übersicht mit kompakten Details exportieren"
+              disabled={anyBusy || !config}
+              busyKey={busyKey}
+              exportKey="summary-compact-details"
+              onExcel={() => exportSummaryCompact('xlsx')}
+              onPdf={() => exportSummaryCompact('pdf')}
             />
           </div>
         </ExportSection>

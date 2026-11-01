@@ -16,13 +16,15 @@ import {
 
 export const STUDENT_CHART_WIDTH = 800;
 export const STUDENT_CHART_HEIGHT = 300;
+export const STUDENT_COMPACT_CHART_WIDTH = 450;
+export const STUDENT_COMPACT_CHART_HEIGHT = 220;
 
 const LEGEND_DEFS = [
-  { key: 'exam', label: 'Klausuren (KA)', color: '#f97316' },
-  { key: 'oral', label: 'Mündliche Noten', color: '#3b82f6' },
-  { key: 'test', label: 'Tests', color: '#22c55e' },
-  { key: 'gfs_referat', label: 'GFS und Referate', color: '#eab308' },
-  { key: 'project', label: 'Projekte', color: '#a855f7' },
+  { key: 'exam', label: 'Klausuren (KA)', shortLabel: 'Klausuren', color: '#f97316' },
+  { key: 'oral', label: 'Mündliche Noten', shortLabel: 'Mündlich', color: '#3b82f6' },
+  { key: 'test', label: 'Tests', shortLabel: 'Tests', color: '#22c55e' },
+  { key: 'gfs_referat', label: 'GFS und Referate', shortLabel: 'GFS / Ref.', color: '#eab308' },
+  { key: 'project', label: 'Projekte', shortLabel: 'Projekte', color: '#a855f7' },
 ];
 
 /**
@@ -247,18 +249,19 @@ export function buildStudentGradesChartSvg(ctx) {
     gradeSys = 'decimal',
     width = STUDENT_CHART_WIDTH,
     height = STUDENT_CHART_HEIGHT,
+    compact = false,
   } = ctx;
 
   const isPoints = isPointsBasedGradeSystem(gradeSys);
   const seriesData = extractStudentSeriesData(ctx);
 
-  const padLeft = 45;
-  const padTop = 35;
-  const padBottom = 40;
-  const legendWidth = 190;
-  const legendGap = 20;
+  const padLeft = compact ? 28 : 45;
+  const padTop = compact ? 16 : 35;
+  const padBottom = compact ? 26 : 40;
+  const legendWidth = compact ? 95 : 190;
+  const legendGap = compact ? 10 : 20;
 
-  const plotW = width - padLeft - legendWidth - legendGap - 20;
+  const plotW = width - padLeft - legendWidth - legendGap - (compact ? 10 : 20);
   const plotH = height - padTop - padBottom;
 
   const maxX = Math.max(
@@ -311,7 +314,7 @@ export function buildStudentGradesChartSvg(ctx) {
   });
 
   const pointsWithCoords = [];
-  const Y_COLLISION_THRESHOLD = 16;
+  const Y_COLLISION_THRESHOLD = compact ? 10 : 16;
 
   byXIndex.forEach((itemsAtX) => {
     const sorted = [...itemsAtX].sort((a, b) => getY(a.grade) - getY(b.grade));
@@ -339,11 +342,11 @@ export function buildStudentGradesChartSvg(ctx) {
       cluster.forEach((item, idx) => {
         let xOffset = 0;
         if (m === 2) {
-          xOffset = idx === 0 ? -7 : 7;
+          xOffset = idx === 0 ? (compact ? -5 : -7) : (compact ? 5 : 7);
         } else if (m === 3) {
-          xOffset = (idx - 1) * 8;
+          xOffset = (idx - 1) * (compact ? 5 : 8);
         } else if (m >= 4) {
-          xOffset = (idx - (m - 1) / 2) * 8;
+          xOffset = (idx - (m - 1) / 2) * (compact ? 5 : 8);
         }
 
         pointsWithCoords.push({
@@ -393,14 +396,16 @@ export function buildStudentGradesChartSvg(ctx) {
   // Hintergrund
   parts.push(`<rect width="${width}" height="${height}" fill="#ffffff" />`);
 
-  // Titel
-  parts.push(
-    `<text x="${padLeft}" y="20" font-size="12" font-weight="bold" fill="#1e293b" letter-spacing="0.5">NOTENVERLAUF NACH NR. (${totalPointsCount} ${totalPointsCount === 1 ? 'Note' : 'Noten'})</text>`
-  );
+  // Titel (nur bei voller Größe)
+  if (!compact) {
+    parts.push(
+      `<text x="${padLeft}" y="20" font-size="12" font-weight="bold" fill="#1e293b" letter-spacing="0.5">NOTENVERLAUF NACH NR. (${totalPointsCount} ${totalPointsCount === 1 ? 'Note' : 'Noten'})</text>`
+    );
+  }
 
   // Plot-Hintergrund
   parts.push(
-    `<rect x="${padLeft}" y="${padTop}" width="${plotW}" height="${plotH}" fill="#f8fafc" stroke="#e2e8f0" stroke-width="1" rx="4" />`
+    `<rect x="${padLeft}" y="${padTop}" width="${plotW}" height="${plotH}" fill="#f8fafc" stroke="#e2e8f0" stroke-width="1" rx="${compact ? 3 : 4}" />`
   );
 
   // Y-Grid
@@ -411,7 +416,7 @@ export function buildStudentGradesChartSvg(ctx) {
       `<line x1="${padLeft}" x2="${padLeft + plotW}" y1="${y.toFixed(1)}" y2="${y.toFixed(1)}" stroke="#e2e8f0" stroke-width="1" ${isMajor ? '' : 'stroke-dasharray="2 2"'} />`
     );
     parts.push(
-      `<text x="${padLeft - 8}" y="${(y + 4).toFixed(1)}" font-size="11" font-weight="500" fill="#64748b" text-anchor="end">${val}</text>`
+      `<text x="${padLeft - (compact ? 5 : 8)}" y="${(y + (compact ? 3 : 4)).toFixed(1)}" font-size="${compact ? 9 : 11}" font-weight="500" fill="#64748b" text-anchor="end">${val}</text>`
     );
   });
 
@@ -422,39 +427,39 @@ export function buildStudentGradesChartSvg(ctx) {
       `<line x1="${x.toFixed(1)}" x2="${x.toFixed(1)}" y1="${padTop}" y2="${padTop + plotH}" stroke="#e2e8f0" stroke-width="1" />`
     );
     parts.push(
-      `<text x="${x.toFixed(1)}" y="${padTop + plotH + 18}" font-size="11" font-weight="600" fill="#64748b" text-anchor="middle">${tickVal}</text>`
+      `<text x="${x.toFixed(1)}" y="${padTop + plotH + (compact ? 14 : 18)}" font-size="${compact ? 9 : 11}" font-weight="600" fill="#64748b" text-anchor="middle">${tickVal}</text>`
     );
   });
 
   // Verbindungslinien
   seriesLines.forEach((l) => {
     parts.push(
-      `<polyline fill="none" stroke="${l.color}" stroke-width="1.75" stroke-opacity="0.45" stroke-dasharray="3 3" stroke-linecap="round" stroke-linejoin="round" points="${l.pointsStr}" />`
+      `<polyline fill="none" stroke="${l.color}" stroke-width="${compact ? 1.5 : 1.75}" stroke-opacity="0.45" stroke-dasharray="3 3" stroke-linecap="round" stroke-linejoin="round" points="${l.pointsStr}" />`
     );
   });
 
   // Datenpunkte
   pointsWithCoords.forEach((p) => {
     parts.push(
-      `<circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="6" fill="${p.color}" stroke="#ffffff" stroke-width="2" />`
+      `<circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="${compact ? 4 : 6}" fill="${p.color}" stroke="#ffffff" stroke-width="${compact ? 1.5 : 2}" />`
     );
     parts.push(
-      `<text x="${p.x.toFixed(1)}" y="${(p.y - 9).toFixed(1)}" font-size="10.5" font-weight="bold" fill="${p.color}" text-anchor="middle">${p.formattedGrade}</text>`
+      `<text x="${p.x.toFixed(1)}" y="${(p.y - (compact ? 6 : 9)).toFixed(1)}" font-size="${compact ? 8.5 : 10.5}" font-weight="bold" fill="${p.color}" text-anchor="middle">${p.formattedGrade}</text>`
     );
   });
 
   if (totalPointsCount === 0) {
     parts.push(
-      `<text x="${padLeft + plotW / 2}" y="${padTop + plotH / 2 + 5}" font-size="13" fill="#64748b" text-anchor="middle">Keine Einzelnoten vorhanden</text>`
+      `<text x="${padLeft + plotW / 2}" y="${padTop + plotH / 2 + (compact ? 4 : 5)}" font-size="${compact ? 10.5 : 13}" fill="#64748b" text-anchor="middle">Keine Einzelnoten vorhanden</text>`
     );
   }
 
   // Achsenbeschriftungen
   parts.push(
-    `<text x="${padLeft + plotW}" y="${padTop + plotH + 34}" font-size="10" font-weight="600" fill="#64748b" text-anchor="end">Note Nr. (x) →</text>`
+    `<text x="${padLeft + plotW}" y="${padTop + plotH + (compact ? 24 : 34)}" font-size="${compact ? 8 : 10}" font-weight="600" fill="#64748b" text-anchor="end">Note Nr. (x) →</text>`
   );
   parts.push(
-    `<text x="${padLeft}" y="${padTop - 8}" font-size="10" font-weight="600" fill="#64748b" text-anchor="start">${isPoints ? 'Notenpunkte' : 'Note'}</text>`
+    `<text x="${padLeft}" y="${padTop - (compact ? 5 : 8)}" font-size="${compact ? 8 : 10}" font-weight="600" fill="#64748b" text-anchor="start">${isPoints ? 'Notenpunkte' : 'Note'}</text>`
   );
 
   // Legende rechts
@@ -463,27 +468,29 @@ export function buildStudentGradesChartSvg(ctx) {
   const legendH = plotH;
 
   parts.push(
-    `<rect x="${legendX}" y="${legendY}" width="${legendWidth}" height="${legendH}" fill="#f8fafc" stroke="#e2e8f0" stroke-width="1" rx="6" />`
+    `<rect x="${legendX}" y="${legendY}" width="${legendWidth}" height="${legendH}" fill="#f8fafc" stroke="#e2e8f0" stroke-width="1" rx="${compact ? 4 : 6}" />`
   );
   parts.push(
-    `<text x="${legendX + 12}" y="${legendY + 22}" font-size="10" font-weight="bold" fill="#64748b" letter-spacing="0.5">LEGENDE</text>`
+    `<text x="${legendX + (compact ? 8 : 12)}" y="${legendY + (compact ? 16 : 22)}" font-size="${compact ? 8.5 : 10}" font-weight="bold" fill="#64748b" letter-spacing="0.5">LEGENDE</text>`
   );
 
-  let legItemY = legendY + 45;
+  let legItemY = legendY + (compact ? 32 : 45);
+  const legGapY = compact ? 22 : 30;
   LEGEND_DEFS.forEach((item) => {
     const count = seriesData[item.key]?.length || 0;
     parts.push(
-      `<circle cx="${legendX + 18}" cy="${legItemY - 3}" r="5" fill="${item.color}" />`
+      `<circle cx="${legendX + (compact ? 12 : 18)}" cy="${legItemY - (compact ? 2.5 : 3)}" r="${compact ? 3.5 : 5}" fill="${item.color}" />`
     );
+    const labelText = compact ? item.shortLabel || item.label : item.label;
     parts.push(
-      `<text x="${legendX + 30}" y="${legItemY}" font-size="11" fill="#1e293b">${item.label}</text>`
+      `<text x="${legendX + (compact ? 20 : 30)}" y="${legItemY}" font-size="${compact ? 8.5 : 11}" fill="#1e293b">${labelText}</text>`
     );
     if (count > 0) {
       parts.push(
-        `<text x="${legendX + legendWidth - 12}" y="${legItemY}" font-size="10.5" font-weight="bold" fill="#64748b" text-anchor="end">(${count})</text>`
+        `<text x="${legendX + legendWidth - (compact ? 8 : 12)}" y="${legItemY}" font-size="${compact ? 8 : 10.5}" font-weight="bold" fill="#64748b" text-anchor="end">(${count})</text>`
       );
     }
-    legItemY += 30;
+    legItemY += legGapY;
   });
 
   parts.push('</svg>');

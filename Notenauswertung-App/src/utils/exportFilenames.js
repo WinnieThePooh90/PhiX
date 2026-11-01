@@ -23,6 +23,10 @@ export function summaryOverviewDetailsExportFilename(course, ext = 'xlsx') {
   return buildExportFilename(['Uebersicht-Details', course?.subject, course?.className, course?.year], ext);
 }
 
+export function summaryOverviewCompactDetailsExportFilename(course, ext = 'xlsx') {
+  return buildExportFilename(['Uebersicht-Kompakte-Details', course?.subject, course?.className, course?.year], ext);
+}
+
 export function examExportFilename(course, examId, ext = 'xlsx') {
   return buildExportFilename(['Klausur', `KA-${examId}`, course?.subject, course?.className, course?.year], ext);
 }

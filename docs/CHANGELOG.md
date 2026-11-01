@@ -4,6 +4,13 @@ Kurzbeschreibung der wesentlichen Änderungen pro **Build** (`PHIX_BUILD` in [`A
 
 Ältere Builds (vor 434): siehe Git-Historie (`git log --oneline`).
 
+## Build 570 (2026-11-01)
+
+Neues Export-Feature „Übersicht mit kompakten Details exportieren“:
+- **Kompakte Notenübersicht (PDF & Excel)**: Im Reiter „Export“ unter „Übersicht“ wurde neben den bestehenden Optionen „Übersicht exportieren“ und „Übersicht mit Details exportieren“ ein neues Feature „Übersicht mit kompakten Details exportieren“ ergänzt.
+- **Raster-Layout auf DIN A4**: Maximal 8 Schüler pro DIN-A4-Seite im 2-Spalten-Layout (je 2 Schüler nebeneinander).
+- **Inhalt pro Schüler**: Fokus ausschließlich auf den individuellen Notenverlauf (Zeitverlauf aller Klausuren, mündlichen Noten, Tests, GFS/Referate und Projekte) inklusive Schülername und der aktuellen Gesamtnote.
+
 ## Build 569 (2026-11-01)
 
 Referat-Gewichtung und BW-Hinweismeldung in den erweiterten Kurseinstellungen:
