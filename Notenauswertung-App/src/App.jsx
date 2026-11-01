@@ -44,6 +44,7 @@ import KeysView from './views/KeysView';
 import SupportPhiXView from './views/SupportPhiXView';
 import SupportOverviewView from './views/SupportOverviewView';
 import UserSettingsView from './views/UserSettingsView';
+import PresetsView from './views/PresetsView';
 import HeaderUserMenu from './components/HeaderUserMenu';
 import SettingsNavMenu from './components/SettingsNavMenu';
 import { PhixErrorBoundary } from './components/PhixErrorBoundary';
@@ -62,6 +63,7 @@ const TABS_WITHOUT_COURSE = new Set([
   'keys',
   'schoolRoster',
   'userManagement',
+  'presets',
   'backup',
   'appInfo',
   'impressum',
@@ -118,7 +120,7 @@ function App() {
   });
 
   const setActiveTab = useCallback((tab, { replace = false } = {}) => {
-    const targetTab = (!isAdminUser && tab === 'dependencies') ? 'summary' : tab;
+    const targetTab = (!isAdminUser && (tab === 'dependencies' || tab === 'presets')) ? 'summary' : tab;
     setActiveTabRaw(targetTab);
     try { if (userTabKey) localStorage.setItem(userTabKey, targetTab); } catch {}
     setSearchParams((prev) => {
@@ -518,6 +520,8 @@ function App() {
         return <SchoolRosterView />;
       case 'userManagement':
         return <UserManagementView />;
+      case 'presets':
+        return isAdminUser ? <PresetsView /> : <SummaryView studentIdFilterSet={studentIdFilterSet} />;
       case 'backup':
         return <BackupView />;
       case 'analysis':
@@ -607,7 +611,8 @@ function App() {
     activeTab === 'help' ||
     activeTab === 'license' ||
     activeTab === 'supportOverview' ||
-    (isAdminUser && activeTab === 'dependencies');
+    (isAdminUser && activeTab === 'dependencies') ||
+    (isAdminUser && activeTab === 'presets');
 
   const renderDesktopSettingsControls = () => (
     <>

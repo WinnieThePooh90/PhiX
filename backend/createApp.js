@@ -901,6 +901,87 @@ app.put('/api/user-settings', async (req, res) => {
   res.json(row);
 });
 
+// SUBJECT PRESETS
+const SUBJECT_PRESETS_FILE = path.join(__dirname, 'subject-presets.json');
+
+const DEFAULT_SUBJECT_PRESETS = [
+  {
+    id: 'physik',
+    name: 'Physik',
+    badge: '2 WStd. · 2:1',
+    details: '2 Wochenstunden · 2:1 (Schriftlich:Mündlich) · GFS angenommen',
+    values: {
+      subject: 'Physik',
+      kursstufe: false,
+      hours: 2,
+      gradeSystem: 'classic',
+      weighting: { written: 2, oral: 1, tests: 1 },
+      advancedWeightingEnabled: false,
+      testsAsHalfExam: false,
+      testsAsOral: false,
+      testsPerKlausurEnabled: false,
+      testsPerKlausur: 10,
+      referatAsExam: false,
+      referatAsOral: false,
+      referatWrittenPercentEnabled: false,
+      referatWrittenPercent: 100,
+      referatOralPercentEnabled: false,
+      referatOralPercent: 100,
+      referatFinalPercentEnabled: false,
+      referatFinalPercent: 100,
+      testsWritten: false,
+      gfsAccepted: true,
+      projectsAccepted: false,
+      referateAccepted: false,
+      klassenlehrerEnabled: false,
+      albumEnabled: false,
+    },
+  },
+];
+
+function readSubjectPresetsFromDisk() {
+  try {
+    if (fs.existsSync(SUBJECT_PRESETS_FILE)) {
+      const data = JSON.parse(fs.readFileSync(SUBJECT_PRESETS_FILE, 'utf8'));
+      if (Array.isArray(data) && data.length > 0) return data;
+    }
+  } catch (err) {
+    console.warn('[presets] Fehler beim Lesen von subject-presets.json:', err.message);
+  }
+  return DEFAULT_SUBJECT_PRESETS;
+}
+
+function writeSubjectPresetsToDisk(presets) {
+  try {
+    fs.writeFileSync(SUBJECT_PRESETS_FILE, JSON.stringify(presets, null, 2), 'utf8');
+  } catch (err) {
+    console.error('[presets] Fehler beim Schreiben von subject-presets.json:', err.message);
+  }
+}
+
+app.get('/api/subject-presets', async (req, res) => {
+  const acting = await assertActingUser(req, res);
+  if (!acting) return;
+  const presets = readSubjectPresetsFromDisk();
+  res.json(presets);
+});
+
+app.put('/api/subject-presets', async (req, res) => {
+  const acting = await assertActingUser(req, res);
+  if (!acting) return;
+  const isAdmin = await resolveAdminRights(prisma, acting);
+  if (!isAdmin) {
+    return res.status(403).json({ error: 'Nur Administratoren dürfen Presets verwalten.' });
+  }
+  const presets = req.body;
+  if (!Array.isArray(presets)) {
+    return res.status(400).json({ error: 'Presets müssen ein Array sein.' });
+  }
+  writeSubjectPresetsToDisk(presets);
+  res.json(presets);
+});
+
+
 const AUSWERTUNGSHILFE_ALLOWED_EXT = new Set([
   '.pdf',
   '.doc',

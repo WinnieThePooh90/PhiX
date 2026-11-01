@@ -60,6 +60,11 @@ export default function SettingsNavMenu({
       <button type="button" role="menuitem" onClick={() => pick('userManagement')}>
         Benutzerverwaltung
       </button>
+      {isAdminUser ? (
+        <button type="button" role="menuitem" onClick={() => pick('presets')}>
+          Presets
+        </button>
+      ) : null}
       <button type="button" role="menuitem" onClick={() => pick('backup')}>
         Backup
       </button>

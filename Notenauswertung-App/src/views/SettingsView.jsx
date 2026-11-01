@@ -19,7 +19,7 @@ import DeferredNumberInput from '../components/DeferredNumberInput';
 import { showTestsInWeightingRatio, isTestsWeightComputed, resolveCourseWeighting, formatComputedTestsWeight, describeTestsPerKlausurWeighting, patchAdvancedWeightingToggle, resolveReferatModeToggle } from '../utils/courseWeightingOptions';
 import { selectInputOnFocus } from '../utils/selectOnFocus';
 import { findMissingCustomGradingKeysForReactivation, isCourseArchived } from '../utils/courseArchive';
-import { SUBJECT_PRESETS } from '../data/subjectPresets';
+import { getSubjectPresets, fetchSubjectPresets, applySubjectPresetToConfig } from '../data/subjectPresets';
 
 const ROSTER_GRADES = [5, 6, 7, 8, 9, 10, 11, 12, 13];
 
@@ -73,9 +73,22 @@ export default function SettingsView() {
   const [deleteModalOpen, setDeleteModalOpen] = useState(false);
   const [archivingCourse, setArchivingCourse] = useState(false);
   const [reactivatingCourse, setReactivatingCourse] = useState(false);
+  const [availablePresets, setAvailablePresets] = useState(() => getSubjectPresets());
   const [presetsOpen, setPresetsOpen] = useState(false);
   const [presetNotice, setPresetNotice] = useState(null);
   const presetsWrapRef = useRef(null);
+
+  useEffect(() => {
+    void fetchSubjectPresets().then((list) => {
+      if (Array.isArray(list) && list.length > 0) setAvailablePresets(list);
+    });
+    const onPresetsChanged = (e) => {
+      if (Array.isArray(e.detail)) setAvailablePresets(e.detail);
+      else setAvailablePresets(getSubjectPresets());
+    };
+    window.addEventListener('phix-presets-changed', onPresetsChanged);
+    return () => window.removeEventListener('phix-presets-changed', onPresetsChanged);
+  }, []);
 
   useEffect(() => {
     if (!presetsOpen) return;
@@ -114,17 +127,13 @@ export default function SettingsView() {
       }
     }
 
-    setConfig((prev) => ({
-      ...prev,
-      ...preset.values,
-      weighting: {
-        ...(prev?.weighting || {}),
-        ...preset.values.weighting,
-      },
-      ...(config?.kursstufe === true && preset.values.kursstufe === false
-        ? { gradeSystem: 'classic' }
-        : {}),
-    }));
+    setConfig((prev) => {
+      const merged = applySubjectPresetToConfig(prev, preset);
+      if (config?.kursstufe === true && preset.values.kursstufe === false) {
+        merged.gradeSystem = 'classic';
+      }
+      return merged;
+    });
 
     setPresetNotice(`Preset „${preset.name}“ wurde angewendet.`);
   };
@@ -557,7 +566,7 @@ export default function SettingsView() {
                   </span>
                 </div>
                 <div className="subject-presets-list">
-                  {SUBJECT_PRESETS.map((preset) => (
+                  {availablePresets.map((preset) => (
                     <button
                       key={preset.id}
                       type="button"

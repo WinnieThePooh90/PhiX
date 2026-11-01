@@ -1,0 +1,462 @@
+import React, { useState, useEffect } from 'react';
+import { createPortal } from 'react-dom';
+import { X, Sliders, CheckCircle } from 'lucide-react';
+import PhixCheckboxOption from './PhixCheckboxOption';
+import DeferredNumberInput from './DeferredNumberInput';
+import AdvancedWeightingSettings from './AdvancedWeightingSettings';
+import WeightingPercentHint from './WeightingPercentHint';
+import NotensystemHelpButton from './NotensystemHelpButton';
+import {
+  showTestsInWeightingRatio,
+  resolveCourseWeighting,
+  patchAdvancedWeightingToggle,
+  resolveReferatModeToggle,
+} from '../utils/courseWeightingOptions';
+import { buildPresetSummary } from '../data/subjectPresets';
+import { selectInputOnFocus } from '../utils/selectOnFocus';
+
+const DEFAULT_FORM = {
+  name: '',
+  subject: '',
+  kursstufe: false,
+  hours: 2,
+  gradeSystem: 'classic',
+  weighting: { written: 2, oral: 1, tests: 1 },
+  advancedWeightingEnabled: false,
+  testsAsHalfExam: false,
+  testsAsOral: false,
+  testsPerKlausurEnabled: false,
+  testsPerKlausur: 10,
+  referatAsExam: false,
+  referatAsOral: true,
+  referatWrittenPercentEnabled: false,
+  referatWrittenPercent: 100,
+  referatOralPercentEnabled: false,
+  referatOralPercent: 100,
+  referatFinalPercentEnabled: false,
+  referatFinalPercent: 100,
+  testsWritten: false,
+  gfsAccepted: true,
+  projectsAccepted: false,
+  referateAccepted: false,
+};
+
+export default function PresetEditModal({ open, preset, onSave, onClose }) {
+  const isEditing = Boolean(preset?.id);
+  const [form, setForm] = useState(DEFAULT_FORM);
+  const [error, setError] = useState(null);
+
+  useEffect(() => {
+    if (!open) return;
+    if (preset) {
+      setForm({
+        name: preset.name || '',
+        subject: preset.values?.subject || '',
+        kursstufe: preset.values?.kursstufe === true,
+        hours: preset.values?.hours ?? 2,
+        gradeSystem: preset.values?.gradeSystem || 'classic',
+        weighting: {
+          written: preset.values?.weighting?.written ?? 2,
+          oral: preset.values?.weighting?.oral ?? 1,
+          tests: preset.values?.weighting?.tests ?? 1,
+        },
+        advancedWeightingEnabled: preset.values?.advancedWeightingEnabled === true,
+        testsAsHalfExam: preset.values?.testsAsHalfExam === true,
+        testsAsOral: preset.values?.testsAsOral === true,
+        testsPerKlausurEnabled: preset.values?.testsPerKlausurEnabled === true,
+        testsPerKlausur: preset.values?.testsPerKlausur ?? 10,
+        referatAsExam: preset.values?.referatAsExam === true,
+        referatAsOral: preset.values?.referatAsOral ?? true,
+        referatWrittenPercentEnabled: preset.values?.referatWrittenPercentEnabled === true,
+        referatWrittenPercent: preset.values?.referatWrittenPercent ?? 100,
+        referatOralPercentEnabled: preset.values?.referatOralPercentEnabled === true,
+        referatOralPercent: preset.values?.referatOralPercent ?? 100,
+        referatFinalPercentEnabled: preset.values?.referatFinalPercentEnabled === true,
+        referatFinalPercent: preset.values?.referatFinalPercent ?? 100,
+        testsWritten: preset.values?.testsWritten !== false,
+        gfsAccepted: preset.values?.gfsAccepted !== false,
+        projectsAccepted: preset.values?.projectsAccepted === true,
+        referateAccepted: preset.values?.referateAccepted === true,
+      });
+    } else {
+      setForm(DEFAULT_FORM);
+    }
+    setError(null);
+  }, [open, preset]);
+
+  useEffect(() => {
+    if (!open) return;
+    const handleKeyDown = (e) => {
+      if (e.key === 'Escape') onClose();
+    };
+    document.addEventListener('keydown', handleKeyDown);
+    return () => document.removeEventListener('keydown', handleKeyDown);
+  }, [open, onClose]);
+
+  if (!open) return null;
+
+  const handleSubjectChange = (e) => {
+    const val = e.target.value;
+    setForm((prev) => {
+      // Wenn der Name leer war oder genau mit dem vorherigen Fach übereinstimmte, automatisch synchronisieren
+      const syncName = !prev.name || prev.name === prev.subject;
+      return {
+        ...prev,
+        subject: val,
+        name: syncName ? val : prev.name,
+      };
+    });
+  };
+
+  const handleKursstufeChange = (checked) => {
+    setForm((prev) => ({
+      ...prev,
+      kursstufe: checked,
+      gradeSystem: checked && prev.gradeSystem === 'classic' ? 'points' : prev.gradeSystem,
+    }));
+  };
+
+  const setWeightingField = (name, value) => {
+    setForm((prev) => ({
+      ...prev,
+      weighting: { ...prev.weighting, [name]: value },
+    }));
+  };
+
+  const showTestsRatio = showTestsInWeightingRatio(form);
+  const effectiveWeighting = resolveCourseWeighting(form.weighting, form, {}, {});
+
+  const handleSubmit = (e) => {
+    e.preventDefault();
+    const nameTrim = form.name.trim();
+    const subjectTrim = form.subject.trim();
+    if (!nameTrim) {
+      setError('Bitte gib einen Namen für das Preset an.');
+      return;
+    }
+    if (!subjectTrim) {
+      setError('Bitte gib einen Fachnamen an.');
+      return;
+    }
+
+    const values = {
+      subject: subjectTrim,
+      kursstufe: form.kursstufe,
+      hours: Number(form.hours) > 0 ? Number(form.hours) : 2,
+      gradeSystem: form.gradeSystem,
+      weighting: {
+        written: Number(form.weighting?.written) || 2,
+        oral: Number(form.weighting?.oral) || 1,
+        tests: Number(form.weighting?.tests) || 1,
+      },
+      advancedWeightingEnabled: form.advancedWeightingEnabled,
+      testsAsHalfExam: form.testsAsHalfExam,
+      testsAsOral: form.testsAsOral,
+      testsPerKlausurEnabled: form.testsPerKlausurEnabled,
+      testsPerKlausur: form.testsPerKlausur,
+      referatAsExam: form.referatAsExam,
+      referatAsOral: form.referatAsOral,
+      referatWrittenPercentEnabled: form.referatWrittenPercentEnabled,
+      referatWrittenPercent: form.referatWrittenPercent,
+      referatOralPercentEnabled: form.referatOralPercentEnabled,
+      referatOralPercent: form.referatOralPercent,
+      referatFinalPercentEnabled: form.referatFinalPercentEnabled,
+      referatFinalPercent: form.referatFinalPercent,
+      testsWritten: form.testsWritten,
+      gfsAccepted: form.gfsAccepted,
+      projectsAccepted: form.projectsAccepted,
+      referateAccepted: form.referateAccepted,
+      klassenlehrerEnabled: false,
+      albumEnabled: false,
+    };
+
+    const { badge, details } = buildPresetSummary(values);
+
+    const savedPreset = {
+      id: preset?.id || `preset_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+      name: nameTrim,
+      badge,
+      details,
+      values,
+    };
+
+    onSave(savedPreset);
+    onClose();
+  };
+
+  return createPortal(
+    <div
+      className="oral-formula-modal-backdrop"
+      role="presentation"
+      onClick={onClose}
+      style={{
+        position: 'fixed',
+        inset: 0,
+        backgroundColor: 'rgba(0, 0, 0, 0.55)',
+        backdropFilter: 'blur(3px)',
+        zIndex: 10000,
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        padding: '1rem',
+      }}
+    >
+      <div
+        className="glass-panel"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="preset-modal-title"
+        onClick={(e) => e.stopPropagation()}
+        style={{
+          width: '100%',
+          maxWidth: 'min(44rem, 100%)',
+          maxHeight: 'min(90vh, 100%)',
+          overflowY: 'auto',
+          padding: '1.5rem',
+          display: 'flex',
+          flexDirection: 'column',
+          gap: '1.25rem',
+          boxShadow: '0 20px 40px rgba(0, 0, 0, 0.25)',
+        }}
+      >
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '1px solid var(--border)', paddingBottom: '0.75rem' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+            <Sliders size={20} style={{ color: 'var(--primary)' }} aria-hidden />
+            <h2 id="preset-modal-title" style={{ margin: 0, fontSize: '1.2rem' }}>
+              {isEditing ? `Preset „${preset.name}“ bearbeiten` : 'Neues Preset anlegen'}
+            </h2>
+          </div>
+          <button
+            type="button"
+            className="tab secondary"
+            onClick={onClose}
+            aria-label="Schließen"
+            style={{ width: '2rem', height: '2rem', minWidth: '2rem', padding: 0, display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}
+          >
+            <X size={18} strokeWidth={2} aria-hidden />
+          </button>
+        </div>
+
+        {error && (
+          <div style={{ padding: '0.6rem 0.8rem', background: 'hsl(0 72% 51% / 0.12)', border: '1px solid hsl(0 72% 51% / 0.35)', color: 'hsl(0 72% 51%)', borderRadius: 'var(--radius)', fontSize: '0.875rem' }}>
+            {error}
+          </div>
+        )}
+
+        <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
+          {/* Basisdaten */}
+          <section>
+            <h3 style={{ fontSize: '1rem', margin: '0 0 0.75rem' }}>Preset- & Fachdaten</h3>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(13rem, 1fr))', gap: '1rem' }}>
+              <div>
+                <label className="text-muted" style={{ display: 'block', marginBottom: '0.25rem', fontSize: '0.85rem' }}>
+                  Preset-Name *
+                </label>
+                <input
+                  type="text"
+                  value={form.name}
+                  onChange={(e) => setForm((p) => ({ ...p, name: e.target.value }))}
+                  placeholder="z. B. Physik 2-stündig"
+                  className="w-full"
+                  required
+                />
+              </div>
+              <div>
+                <label className="text-muted" style={{ display: 'block', marginBottom: '0.25rem', fontSize: '0.85rem' }}>
+                  Fach *
+                </label>
+                <input
+                  type="text"
+                  value={form.subject}
+                  onChange={handleSubjectChange}
+                  placeholder="z. B. Physik"
+                  className="w-full"
+                  required
+                />
+              </div>
+              <div>
+                <label className="text-muted" style={{ display: 'block', marginBottom: '0.25rem', fontSize: '0.85rem' }}>
+                  Wochenstunden
+                </label>
+                <DeferredNumberInput
+                  integer
+                  min={1}
+                  max={12}
+                  defaultValue={2}
+                  value={form.hours}
+                  onChange={(v) => setForm((p) => ({ ...p, hours: v }))}
+                  onFocus={selectInputOnFocus}
+                  className="w-full"
+                />
+              </div>
+              <div>
+                <label className="text-muted" style={{ display: 'block', marginBottom: '0.25rem', fontSize: '0.85rem' }}>
+                  Kursstufe
+                </label>
+                <div style={{ paddingTop: '0.35rem' }}>
+                  <PhixCheckboxOption
+                    checked={form.kursstufe}
+                    onChange={(e) => handleKursstufeChange(e.target.checked)}
+                  >
+                    Kursstufe aktiv
+                  </PhixCheckboxOption>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          {/* Notensystem & Optionen */}
+          <section>
+            <h3 style={{ fontSize: '1rem', margin: '0 0 0.75rem' }}>Notensystem & Optionen</h3>
+            <div style={{ marginBottom: '1rem' }}>
+              <div className="flex items-center gap-2 text-muted" style={{ marginBottom: '0.25rem', fontSize: '0.85rem' }}>
+                <span>Notensystem</span>
+                <NotensystemHelpButton />
+              </div>
+              <select
+                value={form.gradeSystem}
+                onChange={(e) => setForm((p) => ({ ...p, gradeSystem: e.target.value }))}
+                style={{ width: '100%', maxWidth: '20rem', padding: '0.45rem 0.5rem' }}
+              >
+                <option value="classic">Klassisches Notensystem (1–6)</option>
+                <option value="points">Punktesystem (0–15)</option>
+                <option value="points_half">Punktesystem in 0,5er Schritten</option>
+              </select>
+            </div>
+
+            <div className="settings-course-check-options" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(14rem, 1fr))', gap: '0.75rem' }}>
+              <PhixCheckboxOption
+                checked={form.testsWritten !== false}
+                onChange={(e) => setForm((p) => ({ ...p, testsWritten: e.target.checked }))}
+              >
+                Tests werden geschrieben
+              </PhixCheckboxOption>
+              <PhixCheckboxOption
+                checked={form.gfsAccepted !== false}
+                onChange={(e) => setForm((p) => ({ ...p, gfsAccepted: e.target.checked }))}
+              >
+                GFS werden angenommen
+              </PhixCheckboxOption>
+              <PhixCheckboxOption
+                checked={form.projectsAccepted === true}
+                onChange={(e) => setForm((p) => ({ ...p, projectsAccepted: e.target.checked }))}
+              >
+                Projekte werden durchgeführt
+              </PhixCheckboxOption>
+              <PhixCheckboxOption
+                checked={form.referateAccepted === true}
+                onChange={(e) => setForm((p) => ({
+                  ...p,
+                  referateAccepted: e.target.checked,
+                  referatAsExam: false,
+                  referatAsOral: e.target.checked,
+                  referatWrittenPercentEnabled: false,
+                  referatOralPercentEnabled: false,
+                  referatFinalPercentEnabled: false,
+                }))}
+              >
+                Referate werden gehalten
+              </PhixCheckboxOption>
+            </div>
+          </section>
+
+          {/* Gewichtung */}
+          <section>
+            <h3 style={{ fontSize: '1rem', margin: '0 0 0.5rem' }}>Gewichtung</h3>
+            <p className="text-muted" style={{ fontSize: '0.8rem', margin: '0 0 0.75rem' }}>
+              Gewichtung im Verhältnis angeben (z. B. 2:1 oder 2:1:1).
+            </p>
+            {showTestsRatio ? (
+              <div className="weighting-ratio-grid mt-2">
+                <label className="text-muted" style={{ display: 'block', fontSize: '0.8rem' }}>Schriftlich</label>
+                <span className="weighting-ratio-grid__sep-slot" aria-hidden />
+                <label className="text-muted" style={{ display: 'block', fontSize: '0.8rem' }}>Mündlich</label>
+                <span className="weighting-ratio-grid__sep-slot" aria-hidden />
+                <label className="text-muted" style={{ display: 'block', fontSize: '0.8rem' }}>Tests</label>
+                <DeferredNumberInput name="written" value={form.weighting.written} defaultValue={0} min={0} onChange={(v) => setWeightingField('written', v)} onFocus={selectInputOnFocus} className="w-full" />
+                <span className="weighting-ratio-grid__colon" aria-hidden>:</span>
+                <DeferredNumberInput name="oral" value={form.weighting.oral} defaultValue={0} min={0} onChange={(v) => setWeightingField('oral', v)} onFocus={selectInputOnFocus} className="w-full" />
+                <span className="weighting-ratio-grid__colon" aria-hidden>:</span>
+                <DeferredNumberInput name="tests" value={form.weighting.tests} defaultValue={0} min={0} onChange={(v) => setWeightingField('tests', v)} onFocus={selectInputOnFocus} className="w-full" />
+              </div>
+            ) : (
+              <div className="weighting-ratio-grid mt-2" style={{ gridTemplateColumns: 'minmax(0, 1fr) auto minmax(0, 1fr)' }}>
+                <label className="text-muted" style={{ display: 'block', fontSize: '0.8rem' }}>Schriftlich</label>
+                <span className="weighting-ratio-grid__sep-slot" aria-hidden />
+                <label className="text-muted" style={{ display: 'block', fontSize: '0.8rem' }}>Mündlich</label>
+                <DeferredNumberInput name="written" value={form.weighting.written} defaultValue={0} min={0} onChange={(v) => setWeightingField('written', v)} onFocus={selectInputOnFocus} className="w-full" />
+                <span className="weighting-ratio-grid__colon" aria-hidden>:</span>
+                <DeferredNumberInput name="oral" value={form.weighting.oral} defaultValue={0} min={0} onChange={(v) => setWeightingField('oral', v)} onFocus={selectInputOnFocus} className="w-full" />
+              </div>
+            )}
+            <WeightingPercentHint
+              weighting={effectiveWeighting}
+              showTestsColumn={showTestsRatio}
+              testsWeightAuto={false}
+            />
+
+            {/* Erweiterte Gewichtungseinstellungen */}
+            <div style={{ marginTop: '1rem' }}>
+              <AdvancedWeightingSettings
+                advancedEnabled={form.advancedWeightingEnabled === true}
+                onAdvancedEnabledChange={(checked) => setForm((c) => ({ ...c, ...patchAdvancedWeightingToggle(checked, c) }))}
+                testsAsHalfExam={form.testsAsHalfExam === true}
+                onTestsAsHalfExamChange={(checked) => setForm((c) => ({
+                  ...c,
+                  testsAsHalfExam: checked,
+                  testsAsOral: checked ? false : c.testsAsOral,
+                  testsPerKlausurEnabled: checked ? false : c.testsPerKlausurEnabled,
+                }))}
+                testsAsOral={form.testsAsOral === true}
+                onTestsAsOralChange={(checked) => setForm((c) => ({
+                  ...c,
+                  testsAsOral: checked,
+                  testsAsHalfExam: checked ? false : c.testsAsHalfExam,
+                  testsPerKlausurEnabled: checked ? false : c.testsPerKlausurEnabled,
+                }))}
+                testsPerKlausurEnabled={form.testsPerKlausurEnabled === true}
+                onTestsPerKlausurEnabledChange={(checked) => setForm((c) => ({
+                  ...c,
+                  testsPerKlausurEnabled: checked,
+                  testsAsHalfExam: checked ? false : c.testsAsHalfExam,
+                  testsAsOral: checked ? false : c.testsAsOral,
+                  testsPerKlausur: c.testsPerKlausur > 0 ? c.testsPerKlausur : 10,
+                }))}
+                testsPerKlausur={form.testsPerKlausur ?? 10}
+                onTestsPerKlausurChange={(v) => setForm((c) => ({ ...c, testsPerKlausur: v }))}
+                testsWritten={form.testsWritten !== false}
+                referateAccepted={form.referateAccepted === true}
+                referatAsExam={form.referatAsExam === true}
+                referatAsOral={form.referatAsOral === true}
+                referatWrittenPercentEnabled={form.referatWrittenPercentEnabled === true}
+                referatWrittenPercent={form.referatWrittenPercent ?? 100}
+                onReferatWrittenPercentChange={(v) => setForm((c) => ({ ...c, referatWrittenPercent: v }))}
+                referatOralPercentEnabled={form.referatOralPercentEnabled === true}
+                referatOralPercent={form.referatOralPercent ?? 100}
+                onReferatOralPercentChange={(v) => setForm((c) => ({ ...c, referatOralPercent: v }))}
+                referatFinalPercentEnabled={form.referatFinalPercentEnabled === true}
+                referatFinalPercent={form.referatFinalPercent ?? 100}
+                onReferatFinalPercentChange={(v) => setForm((c) => ({ ...c, referatFinalPercent: v }))}
+                onReferatModeChange={(mode, checked) => setForm((c) => ({
+                  ...c,
+                  ...resolveReferatModeToggle(mode, checked, c),
+                }))}
+              />
+            </div>
+          </section>
+
+          {/* Dialog Aktionen */}
+          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.75rem', borderTop: '1px solid var(--border)', paddingTop: '1rem', marginTop: '0.5rem' }}>
+            <button type="button" className="secondary" onClick={onClose}>
+              Abbrechen
+            </button>
+            <button type="submit" className="primary">
+              {isEditing ? 'Änderungen speichern' : 'Preset erstellen'}
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>,
+    document.body,
+  );
+}

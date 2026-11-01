@@ -4,6 +4,13 @@ Kurzbeschreibung der wesentlichen Änderungen pro **Build** (`PHIX_BUILD` in [`A
 
 Ältere Builds (vor 434): siehe Git-Historie (`git log --oneline`).
 
+## Build 574 (2026-11-01)
+
+Admin-Presetverwaltung im Einstellungsmenü:
+- **Neuer Menüpunkt „Presets“**: Für Administratoren im Hamburgermenü unter Benutzerverwaltung und über Backup ergänzt.
+- **Übersichts- und Verwaltungsseite**: Anzeige aller Presets mit Fach, Wochenstunden, Notensystem, Kursstufe, Gewichtung, erweiterten Einstellungen und Kurs-Checkboxen.
+- **Vollständiges Preset-Management**: Neue Presets anlegen, bestehende Presets anpassen oder löschen mit sofortiger Synchronisation im Fachpreset-Ausklappmenü der allgemeinen Einstellungen.
+
 ## Build 573 (2026-11-01)
 
 Fachpresets in den allgemeinen Einstellungen:

@@ -4,6 +4,15 @@
  */
 export const CHANGELOG_ITEMS = [
   {
+    build: 574,
+    date: '01.11.2026',
+    title: 'Preset-Verwaltung für Administratoren',
+    highlights: [
+      'Neuer Menüpunkt „Presets“ im Hamburgermenü für Admins zwischen Benutzerverwaltung und Backup.',
+      'Übersicht, Neuanlage, Bearbeitung und Löschung von Fachpresets inklusive Kursstufe, Notensystem, Gewichtung und Kursoptionen.',
+    ],
+  },
+  {
     build: 573,
     date: '01.11.2026',
     title: 'Fachpresets in den allgemeinen Einstellungen',
