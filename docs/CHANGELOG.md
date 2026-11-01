@@ -4,6 +4,12 @@ Kurzbeschreibung der wesentlichen Änderungen pro **Build** (`PHIX_BUILD` in [`A
 
 Ältere Builds (vor 434): siehe Git-Historie (`git log --oneline`).
 
+## Build 571 (2026-11-01)
+
+Kurze Notenlegende direkt bei jedem Schüler im Kompaktexport:
+- **Schüler-Legende im PDF-Export**: In jeder Schülerkarte des Exports „Übersicht mit kompakten Details“ wurde direkt unter der Kopfzeile eine kompakte Legendenzeile mit Farbpunkten und der Anzahl erfasster Noten pro Kategorie (`KA`, `Mdl.`, `Test`, `GFS/Ref.`, `Proj.`) eingefügt.
+- **Schüler-Legende im Excel-Export**: In der Arbeitsmappe wurde unterhalb der Namenszeile jedes Schülers eine dezente Legendenzeile mit der aufgeschlüsselten Notenanzahl pro Notenart integriert.
+
 ## Build 570 (2026-11-01)
 
 Neues Export-Feature „Übersicht mit kompakten Details exportieren“:

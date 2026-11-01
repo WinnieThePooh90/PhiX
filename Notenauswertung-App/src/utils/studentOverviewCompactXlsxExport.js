@@ -18,6 +18,7 @@ import {
 } from './courseWeightingOptions';
 import {
   buildStudentGradesChartSvg,
+  extractStudentSeriesData,
   STUDENT_COMPACT_CHART_WIDTH,
   STUDENT_COMPACT_CHART_HEIGHT,
 } from './studentGradesChartSvg';
@@ -114,6 +115,21 @@ function getStudentOverallGradeString(student, ctx) {
   if (isPoints) return `${formatted} NP`;
   const rounded = Math.round(finalGrade);
   return `${formatted} (${rounded})`;
+}
+
+/**
+ * Erstellt die kurze Legendenzeile für einen Schüler mit den jeweiligen Notenanzahlen.
+ */
+function getStudentLegendString(student, ctx) {
+  const series = extractStudentSeriesData({ ...ctx, student });
+  const parts = [
+    `KA (${series.exam.length})`,
+    `Mdl. (${series.oral.length})`,
+    `Test (${series.test.length})`,
+    `GFS/Ref. (${series.gfs_referat.length})`,
+    `Proj. (${series.project.length})`,
+  ];
+  return `Legende: ${parts.join('  ·  ')}`;
 }
 
 /**
@@ -312,6 +328,39 @@ export async function exportAllStudentsOverviewCompactXlsx({
       ws.getCell(`F${headerRowNum}`).alignment = { vertical: 'middle', horizontal: 'left', indent: 1 };
       ws.getCell(`H${headerRowNum}`).font = { name: 'Calibri', size: 9.5, bold: true, color: { argb: 'FF2563EB' } };
       ws.getCell(`H${headerRowNum}`).alignment = { vertical: 'middle', horizontal: 'right' };
+    }
+
+    // Schülerkarten Legende-Zeile
+    const legendRowNum = ws.rowCount + 1;
+    const cardLegendRow = ws.addRow([]);
+    cardLegendRow.height = 16;
+
+    const legendFill = {
+      type: 'pattern',
+      pattern: 'solid',
+      fgColor: { argb: 'FFF8FAFC' },
+    };
+
+    ws.getCell(`A${legendRowNum}`).value = getStudentLegendString(s1, detailCtx);
+    ws.mergeCells(`A${legendRowNum}:D${legendRowNum}`);
+    ['A', 'B', 'C', 'D'].forEach((col) => {
+      const cell = ws.getCell(`${col}${legendRowNum}`);
+      cell.fill = legendFill;
+      cell.border = borderStyle;
+    });
+    ws.getCell(`A${legendRowNum}`).font = { name: 'Calibri', size: 8.5, color: { argb: 'FF475569' } };
+    ws.getCell(`A${legendRowNum}`).alignment = { vertical: 'middle', horizontal: 'left', indent: 1 };
+
+    if (s2) {
+      ws.getCell(`F${legendRowNum}`).value = getStudentLegendString(s2, detailCtx);
+      ws.mergeCells(`F${legendRowNum}:I${legendRowNum}`);
+      ['F', 'G', 'H', 'I'].forEach((col) => {
+        const cell = ws.getCell(`${col}${legendRowNum}`);
+        cell.fill = legendFill;
+        cell.border = borderStyle;
+      });
+      ws.getCell(`F${legendRowNum}`).font = { name: 'Calibri', size: 8.5, color: { argb: 'FF475569' } };
+      ws.getCell(`F${legendRowNum}`).alignment = { vertical: 'middle', horizontal: 'left', indent: 1 };
     }
 
     const chartStartRow = ws.rowCount; // 0-basierter Zeilenindex für ExcelJS addImage

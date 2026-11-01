@@ -4,6 +4,15 @@
  */
 export const CHANGELOG_ITEMS = [
   {
+    build: 571,
+    date: '01.11.2026',
+    title: 'Schüler-Legende im Kompaktexport',
+    highlights: [
+      'Ergänzung einer kurzen Legende direkt bei jedem Schüler im kompakten Detail-Export (PDF und Excel).',
+      'Übersichtliche Aufschlüsselung der Notenanzahl pro Kategorie (KA, Mdl., Tests, GFS/Ref., Proj.) mit zugehörigen Farbpunkten.',
+    ],
+  },
+  {
     build: 570,
     date: '01.11.2026',
     title: 'Übersicht mit kompakten Details exportieren',

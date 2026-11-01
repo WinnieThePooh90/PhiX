@@ -262,11 +262,48 @@ function renderCompactStudentCard(doc, {
   const totalPointsCount = examList.length + testList.length + oralList.length + gfsReferatList.length + projectList.length;
   const maxX = Math.max(1, examList.length, testList.length, oralList.length, gfsReferatList.length, projectList.length);
 
-  // 6. Diagramm-Koordinaten
+  // 6. Kurze Legende direkt unter der Kopfzeile
+  const legendH = 4.4;
+  const legendY = y + headerH;
+  doc.setFillColor(...COLORS.bgLight);
+  doc.rect(x, legendY, width, legendH, 'F');
+  doc.setDrawColor(...COLORS.borderLight);
+  doc.setLineWidth(0.18);
+  doc.line(x, legendY + legendH, x + width, legendY + legendH);
+
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(5.5);
+  doc.setTextColor(...COLORS.textMuted);
+  let curLegX = x + 2.8;
+  doc.text('Legende:', curLegX, legendY + 3.1);
+  curLegX += doc.getTextWidth('Legende:') + 2.5;
+
+  const studentLegend = [
+    { label: 'KA', count: examList.length, color: COLORS.exam },
+    { label: 'Mdl.', count: oralList.length, color: COLORS.oral },
+    { label: 'Test', count: testList.length, color: COLORS.test },
+    { label: 'GFS/Ref.', count: gfsReferatList.length, color: COLORS.gfs_referat },
+    { label: 'Proj.', count: projectList.length, color: COLORS.project },
+  ];
+
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(5.5);
+
+  studentLegend.forEach((item) => {
+    doc.setFillColor(...item.color);
+    doc.circle(curLegX + 1.1, legendY + 2.3, 0.85, 'F');
+
+    const text = item.count > 0 ? `${item.label} (${item.count})` : item.label;
+    doc.setTextColor(...COLORS.textDark);
+    doc.text(text, curLegX + 2.6, legendY + 3.1);
+    curLegX += doc.getTextWidth(text) + 3.8;
+  });
+
+  // 7. Diagramm-Koordinaten
   const plotPadL = 6.5;
   const plotPadR = 4;
-  const plotPadT = headerH + 3.2;
-  const plotPadB = 5;
+  const plotPadT = headerH + legendH + 2.2;
+  const plotPadB = 4.5;
 
   const plotX = x + plotPadL;
   const plotY = y + plotPadT;
