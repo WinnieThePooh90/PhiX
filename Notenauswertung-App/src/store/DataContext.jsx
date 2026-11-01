@@ -397,11 +397,11 @@ export const DataProvider = ({ children }) => {
     if (patch && typeof patch === 'object' && 'testsWritten' in patch) {
       const wasOn = currentConfig.testsWritten !== false;
       const nowOn = merged.testsWritten !== false;
-      if (wasOn !== nowOn) {
+      if (wasOn !== nowOn && !nowOn) {
         setTests((prev) => {
           const next = { ...prev };
           for (const id of Object.keys(next)) {
-            next[id] = { ...next[id], active: nowOn };
+            next[id] = { ...next[id], active: false };
             void apiCall(`/api/tests/${id}`, 'PUT', { ...next[id], courseId: activeCourseId });
           }
           return next;
@@ -718,7 +718,7 @@ export const DataProvider = ({ children }) => {
 
     const newExamData = {
       examNumber: nextNumber,
-      active: true,
+      active: false,
       maxPoints: 50,
       numFields: 1,
       fieldMaxPoints: {},
@@ -991,7 +991,7 @@ export const DataProvider = ({ children }) => {
     
     const newOralData = { 
       oralNumber: nextNumber, 
-      active: true,
+      active: false,
       name: `Mündlich ${nextNumber}`, 
       date: '',
       halbjahr: '1',
@@ -1181,7 +1181,7 @@ export const DataProvider = ({ children }) => {
     
     const newTestData = { 
       testNumber: nextNumber, 
-      active: true, 
+      active: false, 
       maxPoints: 10,
       numFields: 1,
       fieldMaxPoints: {},

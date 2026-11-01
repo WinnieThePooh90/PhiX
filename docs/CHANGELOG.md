@@ -4,6 +4,12 @@ Kurzbeschreibung der wesentlichen Änderungen pro **Build** (`PHIX_BUILD` in [`A
 
 Ältere Builds (vor 434): siehe Git-Historie (`git log --oneline`).
 
+## Build 572 (2026-11-01)
+
+Standardmäßige Inaktivierung neuer und vorangelegter Leistungsbereiche:
+- **Klausuren, Mündlich und Tests**: Neu über den „+“-Button angelegte Klausuren, mündliche Noten und Tests sind standardmäßig inaktiv geschaltet.
+- **Vorangelegte Tests**: Standardmäßig vorangelegte Tests starten inaktiv und werden auch beim Aktivieren der Option „Tests werden geschrieben“ im Kurs nicht mehr automatisch aktiv geschaltet.
+
 ## Build 571 (2026-11-01)
 
 Kurze Notenlegende direkt bei jedem Schüler im Kompaktexport:

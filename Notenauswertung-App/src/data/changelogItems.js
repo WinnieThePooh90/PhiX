@@ -4,6 +4,15 @@
  */
 export const CHANGELOG_ITEMS = [
   {
+    build: 572,
+    date: '01.11.2026',
+    title: 'Neue & vorangelegte Notenbereiche inaktiv als Standard',
+    highlights: [
+      'Neu angelegte Klausuren, mündliche Noten und Tests (über den „+“-Button) sind nun standardmäßig inaktiv geschaltet.',
+      'Vorangelegte Tests starten ebenfalls standardmäßig auf inaktiv und werden beim Einschalten der Test-Option nicht mehr ungefragt aktiviert.',
+    ],
+  },
+  {
     build: 571,
     date: '01.11.2026',
     title: 'Schüler-Legende im Kompaktexport',
