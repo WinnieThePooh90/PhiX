@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useMemo } from 'react';
+import React, { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
 import {
@@ -8,7 +8,6 @@ import {
   normalizeQuarterGrade,
 } from '../utils/calculator';
 import GradingKeyChart from './GradingKeyChart';
-import DeferredNumberInput from './DeferredNumberInput';
 import { isAbiBaWue2026KeyFamilyId } from '../data/kmBwAbiPhysik2026GradingKey';
 import { isAbiBaWue2026Mathematik100BeFamilyId } from '../data/abiBaWu2026Mathematik100BeGradingKey';
 import { FORMULA_QUARTER_GRADES } from '../data/formulaGradingKey';
@@ -25,14 +24,6 @@ function formatPercentDisplay(val) {
   if (n === null) return '';
   const rounded = Math.round(n * 100) / 100;
   return Number.isInteger(rounded) ? String(rounded) : String(rounded).replace('.', ',');
-}
-
-function pointsToPercent(ref, points) {
-  if (!(ref > 0)) return null;
-  const p = Number(points);
-  if (!Number.isFinite(p)) return null;
-  const pct = Math.min(100, Math.max(0, (p / ref) * 100));
-  return Math.round(pct * 100) / 100;
 }
 
 function getDisplayPktBounds(row, part, ref, pktIntegerDisplay) {
@@ -66,6 +57,32 @@ function getDisplayPktBounds(row, part, ref, pktIntegerDisplay) {
   return { minPkt, maxPkt };
 }
 
+function populateBandsWithPoints(bandList, ref, pktIntegerDisplay) {
+  const clean = (bandList || []).map((row) => ({
+    g: Number(row.g),
+    lo: parseLocalizedNumber(row.lo),
+    hi: parseLocalizedNumber(row.hi),
+  }));
+  const pktMap = new Map();
+  if (!pktIntegerDisplay && ref > 0 && clean.every((b) => b.lo !== null && b.hi !== null)) {
+    for (const r of displayPointIntervalsHalfSteps(ref, clean)) {
+      pktMap.set(normalizeQuarterGrade(r.g), r);
+    }
+  }
+  return (bandList || []).map((row) => {
+    const g = Number(row.g);
+    const part = pktMap.get(normalizeQuarterGrade(g));
+    const { minPkt, maxPkt } = getDisplayPktBounds(row, part, ref, pktIntegerDisplay);
+    return {
+      g,
+      lo: formatPercentDisplay(row.lo),
+      hi: formatPercentDisplay(row.hi),
+      pktLo: minPkt,
+      pktHi: maxPkt,
+    };
+  });
+}
+
 function cellDraftKey(gradeVal, field) {
   return `${gradeVal}:${field}`;
 }
@@ -89,15 +106,6 @@ function cloneBands(bands) {
   });
 }
 
-/** Prozentgrenzen für Anzeige mit bis zu 2 Dezimalstellen formatieren */
-function normalizeBandPercents(bandList) {
-  return (bandList || []).map((row) => ({
-    g: Number(row.g),
-    lo: formatPercentDisplay(row.lo),
-    hi: formatPercentDisplay(row.hi),
-  }));
-}
-
 function validateBands(bands) {
   if (!bands?.length) return 'Mindestens ein Intervall erforderlich.';
   const rows = cloneBands(bands);
@@ -112,7 +120,6 @@ function validateBands(bands) {
   if (sorted[sorted.length - 1].hi < 99.85) return 'Die Intervalle sollten bis 100 % reichen.';
   for (let i = 1; i < sorted.length; i += 1) {
     const gap = sorted[i].lo - sorted[i - 1].hi;
-    if (gap > 0.2) return 'Zwischen den Intervallen darf keine große Lücke sein.';
     if (gap < -0.05) return 'Intervalle dürfen sich nicht widersprüchlich überlappen.';
   }
   return null;
@@ -145,14 +152,15 @@ export default function CustomGradingKeyModal({ open, onClose, initialKey, onSav
     setError(null);
     setCellDraft({});
     if (initialKey?.bands?.length) {
-      setName(initialKey.name || '');
-      setRefMax(Number(initialKey.referenceMaxPoints) > 0 ? Number(initialKey.referenceMaxPoints) : 50);
-      setBands(normalizeBandPercents(cloneBands(initialKey.bands)));
-      setPktIntegerDisplay(
+      const initRef = Number(initialKey.referenceMaxPoints) > 0 ? Number(initialKey.referenceMaxPoints) : 50;
+      const initPktInt =
         !!initialKey.pktIntegerDisplay ||
-          isAbiBaWue2026KeyFamilyId(initialKey.id) ||
-          isAbiBaWue2026Mathematik100BeFamilyId(initialKey.id),
-      );
+        isAbiBaWue2026KeyFamilyId(initialKey.id) ||
+        isAbiBaWue2026Mathematik100BeFamilyId(initialKey.id);
+      setName(initialKey.name || '');
+      setRefMax(String(initRef));
+      setPktIntegerDisplay(initPktInt);
+      setBands(populateBandsWithPoints(cloneBands(initialKey.bands), initRef, initPktInt));
       setAnchorP1('95');
       setAnchorP2('75');
       setAnchorP4('45');
@@ -160,14 +168,14 @@ export default function CustomGradingKeyModal({ open, onClose, initialKey, onSav
       setAnchorBad('');
     } else {
       setName('');
-      setRefMax(50);
+      setRefMax('50');
       setPktIntegerDisplay(false);
       const built = buildBandsFromAnchorThresholds(
         { percent1: '95', percent2: '75', percent4: '45' },
         50,
         8000,
       );
-      setBands(normalizeBandPercents(built || []));
+      setBands(populateBandsWithPoints(built || [], 50, false));
       setAnchorP1('95');
       setAnchorP2('75');
       setAnchorP4('45');
@@ -188,7 +196,7 @@ export default function CustomGradingKeyModal({ open, onClose, initialKey, onSav
     setError(null);
     setBands((prev) => {
       const grades = (prev?.length ? prev : FORMULA_QUARTER_GRADES.map((g) => ({ g }))).map((b) => Number(b.g));
-      return grades.map((g) => ({ g, lo: '', hi: '' }));
+      return grades.map((g) => ({ g, lo: '', hi: '', pktLo: '', pktHi: '' }));
     });
   };
 
@@ -206,13 +214,14 @@ export default function CustomGradingKeyModal({ open, onClose, initialKey, onSav
       setError('Anker: bitte drei gültige Prozentwerte eingeben.');
       return;
     }
-    const ref = Math.max(1, Number(refMax) || 50);
-    const built = buildBandsFromAnchorThresholds(raw, ref, 8000);
+    const refVal = Math.max(1, parseLocalizedNumber(refMax) || 50);
+    const built = buildBandsFromAnchorThresholds(raw, refVal, 8000);
     if (!built?.length) {
       setError('Intervalle konnten nicht berechnet werden.');
       return;
     }
-    setBands(normalizeBandPercents([...built].sort((a, b) => Number(a.g) - Number(b.g))));
+    const sorted = [...built].sort((a, b) => Number(a.g) - Number(b.g));
+    setBands(populateBandsWithPoints(sorted, refVal, pktIntegerDisplay));
   };
 
   const updateBandField = (gradeVal, key, raw) => {
@@ -220,43 +229,48 @@ export default function CustomGradingKeyModal({ open, onClose, initialKey, onSav
   };
 
   const commitBandNumber = (gradeVal, key, raw) => {
+    const pktField = key === 'lo' ? 'pktLo' : 'pktHi';
     const trimmed = String(raw ?? '').trim();
     if (trimmed === '') {
       setBands((prev) =>
-        prev.map((b) => (Number(b.g) === Number(gradeVal) ? { ...b, [key]: '' } : b)),
+        prev.map((b) => (Number(b.g) === Number(gradeVal) ? { ...b, [key]: '', [pktField]: '' } : b)),
       );
       return;
     }
     const n = parseLocalizedNumber(trimmed);
     if (n === null) return;
-    const v = Math.round(Math.min(100, Math.max(0, n)) * 100) / 100;
-    const formatted = formatPercentDisplay(v);
+    const refVal = parseLocalizedNumber(refMax);
+    const pktDisplay = refVal > 0 ? formatPercentDisplay((n / 100) * refVal) : '';
     setBands((prev) =>
       prev.map((b) => {
         if (Number(b.g) !== Number(gradeVal)) return b;
-        return { ...b, [key]: formatted };
+        return { ...b, [key]: trimmed, [pktField]: pktDisplay };
       }),
     );
   };
 
   const commitBandPoints = (gradeVal, bound, raw) => {
+    const pktField = bound === 'lo' ? 'pktLo' : 'pktHi';
     const trimmed = String(raw ?? '').trim();
     if (trimmed === '') {
-      commitBandNumber(gradeVal, bound, '');
+      setBands((prev) =>
+        prev.map((b) => (Number(b.g) === Number(gradeVal) ? { ...b, [pktField]: '', [bound]: '' } : b)),
+      );
       return;
     }
-    let pkt = parseLocalizedNumber(trimmed);
+    const pkt = parseLocalizedNumber(trimmed);
     if (pkt === null) return;
-    const refVal = Math.max(1, Number(refMax) || 50);
-    if (pktIntegerDisplay) {
-      pkt = Math.round(pkt);
-    } else {
-      pkt = Math.round(pkt * 2) / 2;
-    }
-    pkt = Math.min(refVal, Math.max(0, pkt));
-    const pct = pointsToPercent(refVal, pkt);
-    if (pct === null) return;
-    commitBandNumber(gradeVal, bound, pct);
+    const refVal = parseLocalizedNumber(refMax);
+    if (!(refVal > 0)) return;
+    const pct = Math.round(((pkt / refVal) * 100) * 100) / 100;
+    const pctFormatted = formatPercentDisplay(pct);
+    setBands((prev) =>
+      prev.map((b) =>
+        Number(b.g) === Number(gradeVal)
+          ? { ...b, [pktField]: trimmed, [bound]: pctFormatted }
+          : b,
+      ),
+    );
   };
 
   const clearCellDraft = (gradeVal, field) => {
@@ -282,34 +296,20 @@ export default function CustomGradingKeyModal({ open, onClose, initialKey, onSav
       return;
     }
     const sorted = cloneBands(bands).sort((a, b) => a.lo - b.lo);
+    const parsedRef = parseLocalizedNumber(refMax);
     onSave({
       id: initialKey?.id || `ck_${Date.now()}`,
       name: trimmed,
-      referenceMaxPoints: Math.max(1, Number(refMax) || 50),
+      referenceMaxPoints: parsedRef > 0 ? parsedRef : 50,
       bands: sorted,
       ...(pktIntegerDisplay ? { pktIntegerDisplay: true } : {}),
     });
     onClose();
   };
 
-  const ref = Math.max(1, Number(refMax) || 50);
-  const pktByGrade = useMemo(() => {
-    if (pktIntegerDisplay || !bands?.length || ref <= 0) return new Map();
-    const allValid = bands.every(
-      (b) => parseLocalizedNumber(b.lo) !== null && parseLocalizedNumber(b.hi) !== null,
-    );
-    if (!allValid) return new Map();
-    const cleanBands = bands.map((b) => ({
-      g: Number(b.g),
-      lo: parseLocalizedNumber(b.lo),
-      hi: parseLocalizedNumber(b.hi),
-    }));
-    const m = new Map();
-    for (const r of displayPointIntervalsHalfSteps(ref, cleanBands)) {
-      m.set(normalizeQuarterGrade(r.g), r);
-    }
-    return m;
-  }, [bands, ref, pktIntegerDisplay]);
+  const parsedRefMax = parseLocalizedNumber(refMax);
+  const hasRefMax = parsedRefMax !== null && parsedRefMax > 0;
+  const ref = hasRefMax ? parsedRefMax : 0;
 
   if (!open) return null;
 
@@ -417,12 +417,19 @@ export default function CustomGradingKeyModal({ open, onClose, initialKey, onSav
               <label className="text-muted" style={{ display: 'block', marginBottom: '0.25rem' }}>
                 Referenz-Maximalpunkte (für Punkt-Spalte)
               </label>
-              <DeferredNumberInput
-                min={1}
+              <input
+                type="text"
+                inputMode="decimal"
                 value={refMax}
-                defaultValue=""
-                onChange={setRefMax}
+                onChange={(e) => setRefMax(e.target.value)}
+                onBlur={(e) => {
+                  const n = parseLocalizedNumber(e.target.value);
+                  if (n === null || !(n > 0)) {
+                    setRefMax('');
+                  }
+                }}
                 style={{ width: '5rem', padding: '0.35rem' }}
+                aria-label="Referenz-Maximalpunkte"
               />
             </div>
           </div>
@@ -472,19 +479,23 @@ export default function CustomGradingKeyModal({ open, onClose, initialKey, onSav
               <tbody>
                 {rowsByGrade.map((b) => {
                   const row = bands.find((x) => Number(x.g) === Number(b.g)) || b;
-                  const part = pktByGrade.get(normalizeQuarterGrade(b.g));
                   const gLabel = Number.isInteger(b.g) ? `${b.g},0` : String(b.g).replace('.', ',');
-                  const { minPkt, maxPkt } = getDisplayPktBounds(row, part, ref, pktIntegerDisplay);
+                  const minPkt = row.pktLo ?? '';
+                  const maxPkt = row.pktHi ?? '';
                   const minPktDraftKey = cellDraftKey(b.g, 'pktLo');
                   const maxPktDraftKey = cellDraftKey(b.g, 'pktHi');
                   const minPktValue = cellDraft[minPktDraftKey] ?? minPkt;
                   const maxPktValue = cellDraft[maxPktDraftKey] ?? maxPkt;
+                  const cellDisabledStyle = !hasRefMax
+                    ? { opacity: 0.45, cursor: 'not-allowed', backgroundColor: 'var(--surface)' }
+                    : undefined;
                   return (
                     <tr key={`g-${b.g}`} style={{ borderTop: '1px solid var(--border)' }}>
                       <td style={{ padding: '0.35rem' }}>
                         <input
                           type="text"
                           inputMode="decimal"
+                          disabled={!hasRefMax}
                           value={minPktValue}
                           onChange={(e) =>
                             setCellDraft((prev) => ({ ...prev, [minPktDraftKey]: e.target.value }))
@@ -493,7 +504,7 @@ export default function CustomGradingKeyModal({ open, onClose, initialKey, onSav
                             commitBandPoints(b.g, 'lo', e.target.value);
                             clearCellDraft(b.g, 'pktLo');
                           }}
-                          style={{ width: '4.5rem', padding: '0.25rem', textAlign: 'center' }}
+                          style={{ width: '4.5rem', padding: '0.25rem', textAlign: 'center', ...cellDisabledStyle }}
                           aria-label={`Minimale Punkte für Note ${gLabel}`}
                         />
                       </td>
@@ -501,6 +512,7 @@ export default function CustomGradingKeyModal({ open, onClose, initialKey, onSav
                         <input
                           type="text"
                           inputMode="decimal"
+                          disabled={!hasRefMax}
                           value={maxPktValue}
                           onChange={(e) =>
                             setCellDraft((prev) => ({ ...prev, [maxPktDraftKey]: e.target.value }))
@@ -509,7 +521,7 @@ export default function CustomGradingKeyModal({ open, onClose, initialKey, onSav
                             commitBandPoints(b.g, 'hi', e.target.value);
                             clearCellDraft(b.g, 'pktHi');
                           }}
-                          style={{ width: '4.5rem', padding: '0.25rem', textAlign: 'center' }}
+                          style={{ width: '4.5rem', padding: '0.25rem', textAlign: 'center', ...cellDisabledStyle }}
                           aria-label={`Maximale Punkte für Note ${gLabel}`}
                         />
                       </td>
@@ -518,10 +530,11 @@ export default function CustomGradingKeyModal({ open, onClose, initialKey, onSav
                         <input
                           type="text"
                           inputMode="decimal"
+                          disabled={!hasRefMax}
                           value={row.lo ?? ''}
                           onChange={(e) => updateBandField(b.g, 'lo', e.target.value)}
                           onBlur={(e) => commitBandNumber(b.g, 'lo', e.target.value)}
-                          style={{ width: '4.5rem', padding: '0.25rem' }}
+                          style={{ width: '4.5rem', padding: '0.25rem', ...cellDisabledStyle }}
                           aria-label={`Minimale Prozent für Note ${gLabel}`}
                         />
                       </td>
@@ -529,10 +542,11 @@ export default function CustomGradingKeyModal({ open, onClose, initialKey, onSav
                         <input
                           type="text"
                           inputMode="decimal"
+                          disabled={!hasRefMax}
                           value={row.hi ?? ''}
                           onChange={(e) => updateBandField(b.g, 'hi', e.target.value)}
                           onBlur={(e) => commitBandNumber(b.g, 'hi', e.target.value)}
-                          style={{ width: '4.5rem', padding: '0.25rem' }}
+                          style={{ width: '4.5rem', padding: '0.25rem', ...cellDisabledStyle }}
                           aria-label={`Maximale Prozent für Note ${gLabel}`}
                         />
                       </td>
@@ -553,7 +567,7 @@ export default function CustomGradingKeyModal({ open, onClose, initialKey, onSav
             }}
           >
             <p className="text-muted" style={{ margin: '0 0 0.5rem', fontSize: '0.85rem' }}>
-              Diagramm des eingestellten Schlüssels (Referenz: {ref} Maximalpunkte)
+              Diagramm des eingestellten Schlüssels (Referenz: {hasRefMax ? ref : '–'} Maximalpunkte)
             </p>
             {bands?.length > 0 &&
             ref > 0 &&

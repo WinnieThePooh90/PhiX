@@ -910,6 +910,13 @@ export const gradeFromPercentBands = (percent, bands) => {
     if (!Number.isFinite(lo) || !Number.isFinite(hi) || !Number.isFinite(g)) continue;
     if (p >= lo - 1e-9 && p <= hi + 1e-9) return g;
   }
+  for (let i = 0; i < sorted.length; i += 1) {
+    const b = sorted[i];
+    const lo = Number(b.lo);
+    const g = Number(b.g);
+    if (!Number.isFinite(lo) || !Number.isFinite(g)) continue;
+    if (p >= lo - 1e-9) return g;
+  }
   return 6.0;
 };
 
@@ -924,6 +931,17 @@ export const notenpunkteFromPercentBands = (percent, bands) => {
     const hi = Number(b.hi);
     if (!Number.isFinite(lo) || !Number.isFinite(hi)) continue;
     if (p >= lo - 1e-9 && p <= hi + 1e-9) {
+      if (b.np != null && Number.isFinite(Number(b.np))) return Math.round(Number(b.np));
+      const g = Number(b.g);
+      if (Number.isFinite(g)) return classicGradeToGradingKeyNotenpunkte(g);
+      return null;
+    }
+  }
+  for (let i = 0; i < sorted.length; i += 1) {
+    const b = sorted[i];
+    const lo = Number(b.lo);
+    if (!Number.isFinite(lo)) continue;
+    if (p >= lo - 1e-9) {
       if (b.np != null && Number.isFinite(Number(b.np))) return Math.round(Number(b.np));
       const g = Number(b.g);
       if (Number.isFinite(g)) return classicGradeToGradingKeyNotenpunkte(g);

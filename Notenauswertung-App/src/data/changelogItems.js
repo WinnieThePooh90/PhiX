@@ -4,6 +4,15 @@
  */
 export const CHANGELOG_ITEMS = [
   {
+    build: 575,
+    date: '09.12.2026',
+    title: 'Eigener Notenschlüssel: Direkte Eingabe ohne Auto-Anpassung',
+    highlights: [
+      'Beim Erstellen/Bearbeiten eigener Notenschlüssel werden Min-/Max-Punkte und -Prozente ohne automatische Anpassung anderer Werte übernommen.',
+      'Nach dem Leeren sind Punkte- und Prozentfelder solange ausgegraut, bis Referenz-Maximalpunkte eingetragen sind.',
+    ],
+  },
+  {
     build: 574,
     date: '01.11.2026',
     title: 'Preset-Verwaltung für Administratoren',
