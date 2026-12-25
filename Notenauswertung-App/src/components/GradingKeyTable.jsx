@@ -8,6 +8,7 @@ import {
   resolveGradingThresholds,
   pointsFromPercentHalfStep,
   displayPointIntervalsHalfSteps,
+  displayPointIntervalsHalfStepsNp,
   normalizeQuarterGrade,
   classicGradeToGradingKeyNotenpunkte,
   buildBuiltinNotenpunkteBands,
@@ -64,15 +65,25 @@ export default function GradingKeyTable({
 
   const pktInt = pktIntegerDisplay || type === 'abi';
 
+  const hasNpBands = Boolean(
+    showNotenpunkte && effectiveBands?.some((b) => b.np != null && Number.isFinite(Number(b.np))),
+  );
+
   const customPktByGrade = useMemo(() => {
     if (!effectiveBands?.length || max <= 0 || pktInt) return new Map();
-    const rows = displayPointIntervalsHalfSteps(max, effectiveBands);
     const m = new Map();
+    if (hasNpBands) {
+      for (const r of displayPointIntervalsHalfStepsNp(max, effectiveBands)) {
+        m.set(r.np, r);
+      }
+      return m;
+    }
+    const rows = displayPointIntervalsHalfSteps(max, effectiveBands);
     for (const r of rows) {
       m.set(normalizeQuarterGrade(r.g), r);
     }
     return m;
-  }, [effectiveBands, max, pktInt]);
+  }, [effectiveBands, max, pktInt, hasNpBands]);
 
   const isAnchorRow = (grade, npValue) => {
     if (showNotenpunkte && npValue != null && Number.isFinite(Number(npValue))) {
@@ -104,8 +115,9 @@ export default function GradingKeyTable({
           return x.toFixed(2).replace(/\.?0+$/, '').replace('.', ',');
         };
         const pctCell = `${fmtPct(lo)}–${fmtPct(hi)}%`;
-        const gq = normalizeQuarterGrade(s.g);
-        const part = customPktByGrade.get(gq);
+        const part = hasNpBands && s.np != null && Number.isFinite(Number(s.np))
+          ? customPktByGrade.get(Math.round(Number(s.np)))
+          : customPktByGrade.get(normalizeQuarterGrade(s.g));
         let pktCell = '–';
         if (max > 0) {
           if (pktInt) {

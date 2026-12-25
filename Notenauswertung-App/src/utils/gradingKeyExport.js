@@ -11,6 +11,7 @@ import {
 import { buildFormulaBands, getFormulaKeyIntercept } from '../data/formulaGradingKey';
 import {
   displayPointIntervalsHalfSteps,
+  displayPointIntervalsHalfStepsNp,
   getCustomKeyDefinition,
   normalizeCourseGradeSystem,
   isPointsBasedGradeSystem,
@@ -62,10 +63,20 @@ export function buildGradingKeyTableRows({
 
   const pktInt = pktIntegerDisplay || type === 'abi';
 
+  const hasNpBands = Boolean(
+    showNotenpunkte && effectiveBands?.some((b) => b.np != null && Number.isFinite(Number(b.np))),
+  );
+
   const customPktByGrade = new Map();
   if (effectiveBands?.length && max > 0 && !pktInt) {
-    for (const r of displayPointIntervalsHalfSteps(max, effectiveBands)) {
-      customPktByGrade.set(normalizeQuarterGrade(r.g), r);
+    if (hasNpBands) {
+      for (const r of displayPointIntervalsHalfStepsNp(max, effectiveBands)) {
+        customPktByGrade.set(r.np, r);
+      }
+    } else {
+      for (const r of displayPointIntervalsHalfSteps(max, effectiveBands)) {
+        customPktByGrade.set(normalizeQuarterGrade(r.g), r);
+      }
     }
   }
 
@@ -84,8 +95,9 @@ export function buildGradingKeyTableRows({
         return x.toFixed(2).replace(/\.?0+$/, '').replace('.', ',');
       };
       const pct = `${fmtPct(lo)}–${fmtPct(hi)}%`;
-      const gq = normalizeQuarterGrade(s.g);
-      const part = customPktByGrade.get(gq);
+      const part = hasNpBands && s.np != null && Number.isFinite(Number(s.np))
+        ? customPktByGrade.get(Math.round(Number(s.np)))
+        : customPktByGrade.get(normalizeQuarterGrade(s.g));
       let pkt = '–';
       if (max > 0) {
         if (pktInt) {

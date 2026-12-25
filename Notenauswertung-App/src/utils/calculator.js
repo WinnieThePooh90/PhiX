@@ -1000,6 +1000,46 @@ export const displayPointIntervalsHalfSteps = (maxPoints, bands) => {
 };
 
 /**
+ * Lückenlose Punktintervalle in 0,5er-Schritten für Notenpunkte (0–15):
+ * Gruppiert nach `np` statt nach klassischer Note `g`, damit 14 NP und 15 NP
+ * (die beide auf 1,0 abgebildet werden) getrennte Punktbereiche erhalten.
+ * Entspricht `notenpunkteFromPercentBands((pts/max)*100, bands)` auf dem Raster halber Punkte.
+ */
+export const displayPointIntervalsHalfStepsNp = (maxPoints, bands) => {
+  const max = Number(maxPoints);
+  if (!Number.isFinite(max) || max <= 0 || !bands?.length) return [];
+  const steps = Math.max(0, Math.round(max * 2));
+  const runs = [];
+  let curNp = null;
+  let runStart = null;
+  for (let hi = 0; hi <= steps; hi += 1) {
+    const pts = hi / 2;
+    const pct = (pts / max) * 100;
+    const npRaw = notenpunkteFromPercentBands(pct, bands);
+    if (npRaw === null || !Number.isFinite(Number(npRaw))) continue;
+    const npKey = Math.round(Number(npRaw));
+    if (curNp === null) {
+      curNp = npKey;
+      runStart = pts;
+    } else if (npKey !== curNp) {
+      runs.push({ np: curNp, pktLo: runStart, pktHi: (hi - 1) / 2 });
+      curNp = npKey;
+      runStart = pts;
+    }
+  }
+  if (curNp !== null) runs.push({ np: curNp, pktLo: runStart, pktHi: steps / 2 });
+  const merged = [];
+  for (const r of runs) {
+    if (merged.length && merged[merged.length - 1].np === r.np) {
+      merged[merged.length - 1].pktHi = r.pktHi;
+    } else {
+      merged.push({ ...r });
+    }
+  }
+  return merged.sort((a, b) => b.np - a.np);
+};
+
+/**
  * Erzeugt Prozent-Bänder aus Anker-Schwellen (Sampling), gleiche Stufenlogik wie Schlüssel 1–6.
  * @param {object} overrideThresholds Rohdaten für normalizeGradeKeyThresholds
  * @param {number} refMaxPoints Referenz-Maximalpunkte für die Simulation

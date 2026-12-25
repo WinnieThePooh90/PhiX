@@ -212,15 +212,17 @@ function mergeAdjacentNpBands(bands) {
   return merged;
 }
 
-/** 5- und 11-NP-Zeilen beginnen exakt an den Anker-Prozenten. */
+/** 5-, 11- und (bei Plateau) 15-NP-Zeilen beginnen exakt an den Anker-Prozenten. */
 function snapAnchorBandStarts(bands, anchors) {
   if (!bands?.length || !anchors) return bands;
   const at5 = Number(anchors.at5);
   const at11 = Number(anchors.at11);
+  const top = anchors.mode === 'plateau' ? Number(anchors.topPlateauMin) : NaN;
   const byLo = [...bands].sort((a, b) => Number(a.lo) - Number(b.lo));
   for (const b of byLo) {
     if (b.np === 5 && Number.isFinite(at5)) b.lo = at5;
     if (b.np === 11 && Number.isFinite(at11)) b.lo = at11;
+    if (b.np === 15 && Number.isFinite(top)) b.lo = top;
   }
   for (let i = 0; i < byLo.length - 1; i += 1) {
     byLo[i].hi = byLo[i + 1].lo;

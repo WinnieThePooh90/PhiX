@@ -4,6 +4,15 @@
  */
 export const CHANGELOG_ITEMS = [
   {
+    build: 579,
+    date: '25.12.2026',
+    title: 'Fix: Notenschlüssel-Anzeige & Export für 14 und 15 NP',
+    highlights: [
+      'Anzeige- und Export-Bug bei Notenpunkten (Oberstufe) behoben: 14 NP und 15 NP zeigen nun ihre getrennten Punktintervalle statt eines zusammengefassten Bereichs.',
+      'Bei Plateau-Schlüsseln rastet die obere Grenze für 15 NP nun exakt auf dem Plateau-Prozentwert (z. B. 95 %) statt 94,99 % ein.',
+    ],
+  },
+  {
     build: 578,
     date: '25.12.2026',
     title: 'Fachpresets: Wochenstunden optional',
