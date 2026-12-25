@@ -13,7 +13,9 @@ import { defaultSchoolYear } from '../utils/schoolYear';
 import { parseGradeFromClassCell } from '../utils/schoolRosterXlsxImport';
 import { distinctClassSections, formatRosterClassLabel, parseClassSectionFromClassCell } from '../utils/schoolRosterClass';
 import { isSportSubject, normalizeCourseGradeSystem } from '../utils/calculator';
-import { Trash2, Plus, Users, ClipboardList, UserPlus } from 'lucide-react';
+import { Trash2, Plus, Users, ClipboardList, UserPlus, CheckCircle } from 'lucide-react';
+import SubjectPresetPicker from './SubjectPresetPicker';
+import { applySubjectPresetToConfig } from '../data/subjectPresets';
 
 const ROSTER_GRADES = [5, 6, 7, 8, 9, 10, 11, 12, 13];
 
@@ -72,6 +74,21 @@ export default function NewCourseForm() {
   const [rosterGradeFilter, setRosterGradeFilter] = useState(null);
   const [rosterSectionFilter, setRosterSectionFilter] = useState('');
   const [rosterTransferSearch, setRosterTransferSearch] = useState('');
+  const [selectedPresetId, setSelectedPresetId] = useState(null);
+  const [presetNotice, setPresetNotice] = useState(null);
+
+  useEffect(() => {
+    if (!presetNotice) return undefined;
+    const t = setTimeout(() => setPresetNotice(null), 5000);
+    return () => clearTimeout(t);
+  }, [presetNotice]);
+
+  const handleApplyPreset = (preset) => {
+    if (!preset?.values) return;
+    setNewCourse((prev) => applySubjectPresetToConfig(prev, preset));
+    setSelectedPresetId(preset.id);
+    setPresetNotice(`Preset „${preset.name}“ wurde angewendet. Alle Werte können unten noch angepasst werden.`);
+  };
 
   const parsedClassGrade = useMemo(
     () => parseGradeFromClassCell(newCourse.className),
@@ -296,9 +313,33 @@ export default function NewCourseForm() {
       }}
     >
       <section aria-labelledby="new-course-class-data-heading">
-        <h3 id="new-course-class-data-heading" className="mb-4">
-          Klassen &amp; Fachdaten
-        </h3>
+        <div className="flex justify-between items-center mb-4 gap-3 flex-wrap">
+          <h3 id="new-course-class-data-heading" style={{ margin: 0 }}>
+            Klassen &amp; Fachdaten
+          </h3>
+          <SubjectPresetPicker
+            onSelect={handleApplyPreset}
+            selectedPresetId={selectedPresetId}
+            buttonLabel="Fachpresets"
+          />
+        </div>
+        {presetNotice && (
+          <div className="preset-applied-banner flex items-center justify-between" role="status">
+            <div className="flex items-center gap-2">
+              <CheckCircle size={16} style={{ color: 'var(--primary)', flexShrink: 0 }} aria-hidden />
+              <span>{presetNotice}</span>
+            </div>
+            <button
+              type="button"
+              className="btn-ghost"
+              onClick={() => setPresetNotice(null)}
+              style={{ padding: '0.15rem 0.4rem', fontSize: '0.8rem', cursor: 'pointer', background: 'transparent', border: 'none' }}
+              aria-label="Hinweis schließen"
+            >
+              ✕
+            </button>
+          </div>
+        )}
         <div className="course-class-data-grid">
           <div className="course-meta-field">
             <label className="text-muted course-meta-label" htmlFor="new-course-year">

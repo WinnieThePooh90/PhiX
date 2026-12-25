@@ -1,18 +1,25 @@
 import React, { useState, useEffect } from 'react';
 import { createPortal } from 'react-dom';
-import { X, Sliders, CheckCircle } from 'lucide-react';
+import { X, Sliders } from 'lucide-react';
 import PhixCheckboxOption from './PhixCheckboxOption';
-import DeferredNumberInput from './DeferredNumberInput';
+import DeferredNumberInput, { parseCommittedNumber } from './DeferredNumberInput';
 import AdvancedWeightingSettings from './AdvancedWeightingSettings';
 import WeightingPercentHint from './WeightingPercentHint';
 import NotensystemHelpButton from './NotensystemHelpButton';
 import {
   showTestsInWeightingRatio,
+  isTestsWeightComputed,
   resolveCourseWeighting,
+  formatComputedTestsWeight,
   patchAdvancedWeightingToggle,
   resolveReferatModeToggle,
 } from '../utils/courseWeightingOptions';
-import { buildPresetSummary } from '../data/subjectPresets';
+import {
+  buildPresetSummary,
+  normalizePresetValues,
+  createPresetId,
+} from '../data/subjectPresets';
+import { isSportSubject } from '../utils/calculator';
 import { selectInputOnFocus } from '../utils/selectOnFocus';
 
 const DEFAULT_FORM = {
@@ -28,7 +35,7 @@ const DEFAULT_FORM = {
   testsPerKlausurEnabled: false,
   testsPerKlausur: 10,
   referatAsExam: false,
-  referatAsOral: true,
+  referatAsOral: false,
   referatWrittenPercentEnabled: false,
   referatWrittenPercent: 100,
   referatOralPercentEnabled: false,
@@ -41,79 +48,78 @@ const DEFAULT_FORM = {
   referateAccepted: false,
 };
 
+function readFormNumber(formEl, name, opts) {
+  const el = formEl?.elements?.namedItem?.(name);
+  if (!el || typeof el.value !== 'string') return undefined;
+  return parseCommittedNumber(el.value, opts);
+}
+
+function buildInitialForm(preset) {
+  if (!preset) return DEFAULT_FORM;
+  return {
+    name: preset.name || '',
+    ...normalizePresetValues(preset.values),
+  };
+}
+
 export default function PresetEditModal({ open, preset, onSave, onClose }) {
+  if (!open) return null;
+  const instanceKey = preset?.id || `new:${preset?.name || ''}`;
+  return (
+    <PresetEditModalInner
+      key={instanceKey}
+      preset={preset}
+      onSave={onSave}
+      onClose={onClose}
+    />
+  );
+}
+
+function PresetEditModalInner({ preset, onSave, onClose }) {
   const isEditing = Boolean(preset?.id);
-  const [form, setForm] = useState(DEFAULT_FORM);
+  const [form, setForm] = useState(() => buildInitialForm(preset));
   const [error, setError] = useState(null);
+  const [saving, setSaving] = useState(false);
 
   useEffect(() => {
-    if (!open) return;
-    if (preset) {
-      setForm({
-        name: preset.name || '',
-        subject: preset.values?.subject || '',
-        kursstufe: preset.values?.kursstufe === true,
-        hours: preset.values?.hours ?? 2,
-        gradeSystem: preset.values?.gradeSystem || 'classic',
-        weighting: {
-          written: preset.values?.weighting?.written ?? 2,
-          oral: preset.values?.weighting?.oral ?? 1,
-          tests: preset.values?.weighting?.tests ?? 1,
-        },
-        advancedWeightingEnabled: preset.values?.advancedWeightingEnabled === true,
-        testsAsHalfExam: preset.values?.testsAsHalfExam === true,
-        testsAsOral: preset.values?.testsAsOral === true,
-        testsPerKlausurEnabled: preset.values?.testsPerKlausurEnabled === true,
-        testsPerKlausur: preset.values?.testsPerKlausur ?? 10,
-        referatAsExam: preset.values?.referatAsExam === true,
-        referatAsOral: preset.values?.referatAsOral ?? true,
-        referatWrittenPercentEnabled: preset.values?.referatWrittenPercentEnabled === true,
-        referatWrittenPercent: preset.values?.referatWrittenPercent ?? 100,
-        referatOralPercentEnabled: preset.values?.referatOralPercentEnabled === true,
-        referatOralPercent: preset.values?.referatOralPercent ?? 100,
-        referatFinalPercentEnabled: preset.values?.referatFinalPercentEnabled === true,
-        referatFinalPercent: preset.values?.referatFinalPercent ?? 100,
-        testsWritten: preset.values?.testsWritten !== false,
-        gfsAccepted: preset.values?.gfsAccepted !== false,
-        projectsAccepted: preset.values?.projectsAccepted === true,
-        referateAccepted: preset.values?.referateAccepted === true,
-      });
-    } else {
-      setForm(DEFAULT_FORM);
-    }
-    setError(null);
-  }, [open, preset]);
-
-  useEffect(() => {
-    if (!open) return;
     const handleKeyDown = (e) => {
-      if (e.key === 'Escape') onClose();
+      if (e.key !== 'Escape') return;
+      // Geöffneten PhixDialog (z. B. BW-Warnung / Notensystem-Hilfe) nicht mit diesem Modal mitschließen
+      if (document.querySelector('.phix-dialog-overlay')) return;
+      if (saving) return;
+      onClose();
     };
     document.addEventListener('keydown', handleKeyDown);
     return () => document.removeEventListener('keydown', handleKeyDown);
-  }, [open, onClose]);
-
-  if (!open) return null;
+  }, [saving, onClose]);
 
   const handleSubjectChange = (e) => {
     const val = e.target.value;
     setForm((prev) => {
       // Wenn der Name leer war oder genau mit dem vorherigen Fach übereinstimmte, automatisch synchronisieren
       const syncName = !prev.name || prev.name === prev.subject;
+      const gradeSystem =
+        prev.kursstufe === true && isSportSubject(val)
+          ? 'points_half'
+          : prev.gradeSystem;
       return {
         ...prev,
         subject: val,
         name: syncName ? val : prev.name,
+        gradeSystem,
       };
     });
   };
 
   const handleKursstufeChange = (checked) => {
-    setForm((prev) => ({
-      ...prev,
-      kursstufe: checked,
-      gradeSystem: checked && prev.gradeSystem === 'classic' ? 'points' : prev.gradeSystem,
-    }));
+    setForm((prev) => {
+      const targetPointsSystem = isSportSubject(prev.subject) ? 'points_half' : 'points';
+      return {
+        ...prev,
+        kursstufe: checked,
+        gradeSystem: checked ? targetPointsSystem : 'classic',
+      };
+    });
   };
 
   const setWeightingField = (name, value) => {
@@ -124,71 +130,87 @@ export default function PresetEditModal({ open, preset, onSave, onClose }) {
   };
 
   const showTestsRatio = showTestsInWeightingRatio(form);
+  const testsWeightComputed = isTestsWeightComputed(form);
   const effectiveWeighting = resolveCourseWeighting(form.weighting, form, {}, {});
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
+    if (saving) return;
+
+    const formEl = e.currentTarget;
     const nameTrim = form.name.trim();
     const subjectTrim = form.subject.trim();
     if (!nameTrim) {
       setError('Bitte gib einen Namen für das Preset an.');
       return;
     }
-    if (!subjectTrim) {
-      setError('Bitte gib einen Fachnamen an.');
+
+    // Aktuelle DOM-Werte synchron auslesen, falls der Nutzer direkt „Enter“ im DeferredNumberInput drückt
+    const hours = readFormNumber(formEl, 'hours', { integer: true, min: 1, max: 20, defaultValue: 2 }) ?? form.hours;
+    const written = readFormNumber(formEl, 'written', { min: 0, defaultValue: 0 }) ?? form.weighting?.written ?? 0;
+    const oral = readFormNumber(formEl, 'oral', { min: 0, defaultValue: 0 }) ?? form.weighting?.oral ?? 0;
+    const tests = testsWeightComputed
+      ? (form.weighting?.tests ?? 1)
+      : (readFormNumber(formEl, 'tests', { min: 0, defaultValue: 0 }) ?? form.weighting?.tests ?? 0);
+    const testsPerKlausur =
+      readFormNumber(formEl, 'testsPerKlausur', { integer: true, min: 1, max: 99, defaultValue: 10 }) ?? form.testsPerKlausur;
+    const referatWrittenPercent =
+      readFormNumber(formEl, 'referatWrittenPercent', { integer: true, min: 0, max: 100, defaultValue: 100 }) ?? form.referatWrittenPercent;
+    const referatOralPercent =
+      readFormNumber(formEl, 'referatOralPercent', { integer: true, min: 0, max: 100, defaultValue: 100 }) ?? form.referatOralPercent;
+    const referatFinalPercent =
+      readFormNumber(formEl, 'referatFinalPercent', { integer: true, min: 0, max: 100, defaultValue: 100 }) ?? form.referatFinalPercent;
+
+    const values = normalizePresetValues({
+      ...form,
+      subject: subjectTrim,
+      hours,
+      weighting: { written, oral, tests },
+      testsPerKlausur,
+      referatWrittenPercent,
+      referatOralPercent,
+      referatFinalPercent,
+    });
+
+    const showTestsNow = showTestsInWeightingRatio(values);
+    const manualSum =
+      showTestsNow && !isTestsWeightComputed(values)
+        ? values.weighting.written + values.weighting.oral + values.weighting.tests
+        : values.weighting.written + values.weighting.oral;
+    if (manualSum <= 0) {
+      setError('Die Summe der aktiven Gewichtungen muss größer als 0 sein.');
       return;
     }
-
-    const values = {
-      subject: subjectTrim,
-      kursstufe: form.kursstufe,
-      hours: Number(form.hours) > 0 ? Number(form.hours) : 2,
-      gradeSystem: form.gradeSystem,
-      weighting: {
-        written: Number(form.weighting?.written) || 2,
-        oral: Number(form.weighting?.oral) || 1,
-        tests: Number(form.weighting?.tests) || 1,
-      },
-      advancedWeightingEnabled: form.advancedWeightingEnabled,
-      testsAsHalfExam: form.testsAsHalfExam,
-      testsAsOral: form.testsAsOral,
-      testsPerKlausurEnabled: form.testsPerKlausurEnabled,
-      testsPerKlausur: form.testsPerKlausur,
-      referatAsExam: form.referatAsExam,
-      referatAsOral: form.referatAsOral,
-      referatWrittenPercentEnabled: form.referatWrittenPercentEnabled,
-      referatWrittenPercent: form.referatWrittenPercent,
-      referatOralPercentEnabled: form.referatOralPercentEnabled,
-      referatOralPercent: form.referatOralPercent,
-      referatFinalPercentEnabled: form.referatFinalPercentEnabled,
-      referatFinalPercent: form.referatFinalPercent,
-      testsWritten: form.testsWritten,
-      gfsAccepted: form.gfsAccepted,
-      projectsAccepted: form.projectsAccepted,
-      referateAccepted: form.referateAccepted,
-      klassenlehrerEnabled: false,
-      albumEnabled: false,
-    };
 
     const { badge, details } = buildPresetSummary(values);
 
     const savedPreset = {
-      id: preset?.id || `preset_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+      id: preset?.id || createPresetId(),
       name: nameTrim,
       badge,
       details,
       values,
     };
 
-    onSave(savedPreset);
-    onClose();
+    setError(null);
+    setSaving(true);
+    try {
+      await onSave(savedPreset);
+      onClose();
+    } catch (err) {
+      setError(err?.message || 'Das Preset konnte nicht gespeichert werden.');
+    } finally {
+      setSaving(false);
+    }
   };
 
   return createPortal(
     <div
       className="oral-formula-modal-backdrop"
       role="presentation"
-      onClick={onClose}
+      onClick={() => {
+        if (!saving) onClose();
+      }}
       style={{
         position: 'fixed',
         inset: 0,
@@ -229,6 +251,7 @@ export default function PresetEditModal({ open, preset, onSave, onClose }) {
           <button
             type="button"
             className="tab secondary"
+            disabled={saving}
             onClick={onClose}
             aria-label="Schließen"
             style={{ width: '2rem', height: '2rem', minWidth: '2rem', padding: 0, display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}
@@ -238,7 +261,17 @@ export default function PresetEditModal({ open, preset, onSave, onClose }) {
         </div>
 
         {error && (
-          <div style={{ padding: '0.6rem 0.8rem', background: 'hsl(0 72% 51% / 0.12)', border: '1px solid hsl(0 72% 51% / 0.35)', color: 'hsl(0 72% 51%)', borderRadius: 'var(--radius)', fontSize: '0.875rem' }}>
+          <div
+            role="alert"
+            style={{
+              padding: '0.6rem 0.8rem',
+              background: 'hsl(var(--danger-hsl) / 0.12)',
+              border: '1px solid hsl(var(--danger-hsl) / 0.35)',
+              color: 'var(--danger)',
+              borderRadius: 'var(--radius)',
+              fontSize: '0.875rem',
+            }}
+          >
             {error}
           </div>
         )}
@@ -246,7 +279,7 @@ export default function PresetEditModal({ open, preset, onSave, onClose }) {
         <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
           {/* Basisdaten */}
           <section>
-            <h3 style={{ fontSize: '1rem', margin: '0 0 0.75rem' }}>Preset- & Fachdaten</h3>
+            <h3 style={{ fontSize: '1rem', margin: '0 0 0.75rem' }}>Preset- &amp; Fachdaten</h3>
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(13rem, 1fr))', gap: '1rem' }}>
               <div>
                 <label className="text-muted" style={{ display: 'block', marginBottom: '0.25rem', fontSize: '0.85rem' }}>
@@ -258,30 +291,35 @@ export default function PresetEditModal({ open, preset, onSave, onClose }) {
                   onChange={(e) => setForm((p) => ({ ...p, name: e.target.value }))}
                   placeholder="z. B. Physik 2-stündig"
                   className="w-full"
+                  maxLength={120}
                   required
                 />
               </div>
               <div>
                 <label className="text-muted" style={{ display: 'block', marginBottom: '0.25rem', fontSize: '0.85rem' }}>
-                  Fach *
+                  Fach (optional)
                 </label>
                 <input
                   type="text"
                   value={form.subject}
                   onChange={handleSubjectChange}
-                  placeholder="z. B. Physik"
+                  placeholder="Leer = beliebiges Fach"
                   className="w-full"
-                  required
+                  maxLength={120}
                 />
+                <span className="text-muted" style={{ display: 'block', fontSize: '0.72rem', marginTop: '0.2rem' }}>
+                  Leer lassen für Vorlagen wie „Nebenfach 2-stündig“.
+                </span>
               </div>
               <div>
                 <label className="text-muted" style={{ display: 'block', marginBottom: '0.25rem', fontSize: '0.85rem' }}>
                   Wochenstunden
                 </label>
                 <DeferredNumberInput
+                  name="hours"
                   integer
                   min={1}
-                  max={12}
+                  max={20}
                   defaultValue={2}
                   value={form.hours}
                   onChange={(v) => setForm((p) => ({ ...p, hours: v }))}
@@ -307,7 +345,7 @@ export default function PresetEditModal({ open, preset, onSave, onClose }) {
 
           {/* Notensystem & Optionen */}
           <section>
-            <h3 style={{ fontSize: '1rem', margin: '0 0 0.75rem' }}>Notensystem & Optionen</h3>
+            <h3 style={{ fontSize: '1rem', margin: '0 0 0.75rem' }}>Notensystem &amp; Optionen</h3>
             <div style={{ marginBottom: '1rem' }}>
               <div className="flex items-center gap-2 text-muted" style={{ marginBottom: '0.25rem', fontSize: '0.85rem' }}>
                 <span>Notensystem</span>
@@ -364,7 +402,7 @@ export default function PresetEditModal({ open, preset, onSave, onClose }) {
           <section>
             <h3 style={{ fontSize: '1rem', margin: '0 0 0.5rem' }}>Gewichtung</h3>
             <p className="text-muted" style={{ fontSize: '0.8rem', margin: '0 0 0.75rem' }}>
-              Gewichtung im Verhältnis angeben (z. B. 2:1 oder 2:1:1).
+              Gewichtung im Verhältnis angeben (z. B. 2:1, 0:1 oder 2:1:1).
             </p>
             {showTestsRatio ? (
               <div className="weighting-ratio-grid mt-2">
@@ -377,7 +415,17 @@ export default function PresetEditModal({ open, preset, onSave, onClose }) {
                 <span className="weighting-ratio-grid__colon" aria-hidden>:</span>
                 <DeferredNumberInput name="oral" value={form.weighting.oral} defaultValue={0} min={0} onChange={(v) => setWeightingField('oral', v)} onFocus={selectInputOnFocus} className="w-full" />
                 <span className="weighting-ratio-grid__colon" aria-hidden>:</span>
-                <DeferredNumberInput name="tests" value={form.weighting.tests} defaultValue={0} min={0} onChange={(v) => setWeightingField('tests', v)} onFocus={selectInputOnFocus} className="w-full" />
+                <DeferredNumberInput
+                  name="tests"
+                  value={testsWeightComputed ? formatComputedTestsWeight(effectiveWeighting?.tests) : form.weighting.tests}
+                  defaultValue={0}
+                  min={0}
+                  onChange={(v) => setWeightingField('tests', v)}
+                  onFocus={selectInputOnFocus}
+                  className={`w-full${testsWeightComputed ? ' weighting-ratio-grid__tests-computed' : ''}`}
+                  readOnly={testsWeightComputed}
+                  disabled={testsWeightComputed}
+                />
               </div>
             ) : (
               <div className="weighting-ratio-grid mt-2" style={{ gridTemplateColumns: 'minmax(0, 1fr) auto minmax(0, 1fr)' }}>
@@ -392,7 +440,7 @@ export default function PresetEditModal({ open, preset, onSave, onClose }) {
             <WeightingPercentHint
               weighting={effectiveWeighting}
               showTestsColumn={showTestsRatio}
-              testsWeightAuto={false}
+              testsWeightAuto={testsWeightComputed}
             />
 
             {/* Erweiterte Gewichtungseinstellungen */}
@@ -447,11 +495,15 @@ export default function PresetEditModal({ open, preset, onSave, onClose }) {
 
           {/* Dialog Aktionen */}
           <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.75rem', borderTop: '1px solid var(--border)', paddingTop: '1rem', marginTop: '0.5rem' }}>
-            <button type="button" className="secondary" onClick={onClose}>
+            <button type="button" className="secondary" disabled={saving} onClick={onClose}>
               Abbrechen
             </button>
-            <button type="submit" className="primary">
-              {isEditing ? 'Änderungen speichern' : 'Preset erstellen'}
+            <button type="submit" className="primary" disabled={saving}>
+              {saving
+                ? 'Speichere…'
+                : isEditing
+                  ? 'Änderungen speichern'
+                  : 'Preset erstellen'}
             </button>
           </div>
         </form>

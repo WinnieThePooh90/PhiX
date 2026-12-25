@@ -4,6 +4,14 @@ Kurzbeschreibung der wesentlichen Änderungen pro **Build** (`PHIX_BUILD` in [`A
 
 Ältere Builds (vor 434): siehe Git-Historie (`git log --oneline`).
 
+## Build 576 (2026-12-25)
+
+Fachpresets überarbeitet, Fehler behoben und für neue Fächer verfügbar:
+- **Datenbank-Persistenz & Backup**: Fachpresets liegen nun im Singleton-Modell `SubjectPresetStore` (PostgreSQL & SQLite) statt in `backend/subject-presets.json`, inkl. einmaliger Legacy-Migration, Full-Backup und Werksreset. Kein „Zombie-Preset“ mehr beim Löschen aller Einträge.
+- **Auswahl bei neuen Fächern**: Gemeinsame Komponente `SubjectPresetPicker` in `NewCourseForm` und `SettingsView` integriert, inkl. Suchfeld ab 5 Presets und scrollbarer Liste.
+- **Bugfixes & Datenintegrität**: Vollständige Notensystem- und Halbjahres-Migration beim Anwenden von Presets in `SettingsView`, Erhalt von „Klassenlehrer“/„Album“, Erhalt von `points_half` bei Kursstufe-Neuanlage, korrekte Verarbeitung von Gewichtung `0`, schreibgeschütztes Tests-Feld bei `testsPerKlausur`, Enter-Submit-Fix, Escape-Schutz bei offenen Dialogen, Server-Validierung inkl. Fehleranzeige sowie gültige Theme-/Dark-Mode-CSS-Tokens.
+- **Komfortfunktionen**: Optionales Fachfeld (allgemeine Struktur-Presets), Duplizieren, Verschieben (Hoch/Runter) & A–Z-Sortierung in `PresetsView`, sowie „Aktuelles Fach als Preset speichern“ für Admins in `SettingsView`.
+
 ## Build 574 (2026-11-01)
 
 Admin-Presetverwaltung im Einstellungsmenü:

@@ -27,6 +27,7 @@ const DATE_FIELDS_BY_MODEL = {
   UserCrypto: ['createdAt'],
   UserAuswertungshilfe: ['createdAt', 'updatedAt'],
   AutoBackupConfig: ['lastRunAt', 'updatedAt'],
+  SubjectPresetStore: ['updatedAt'],
 };
 
 const PG_SEQUENCE_TABLES = [
@@ -65,6 +66,7 @@ const EMPTY_DATA = {
   userCrypto: [],
   appRegistration: [],
   autoBackupConfig: [],
+  subjectPresetStore: [],
   config: [],
   courses: [],
   students: [],
@@ -299,6 +301,7 @@ async function exportPhixDatabase(prisma, meta = {}) {
     albumPhotos,
     userAuswertungshilfe,
     autoBackupConfig,
+    subjectPresetStore,
   ] = await Promise.all([
     prisma.appUser.findMany(),
     prisma.userSettings.findMany(),
@@ -327,6 +330,7 @@ async function exportPhixDatabase(prisma, meta = {}) {
     prisma.albumPhoto.findMany(),
     prisma.userAuswertungshilfe.findMany(),
     prisma.autoBackupConfig ? prisma.autoBackupConfig.findMany() : Promise.resolve([]),
+    prisma.subjectPresetStore ? prisma.subjectPresetStore.findMany() : Promise.resolve([]),
   ]);
 
   return buildBackupEnvelope(
@@ -338,6 +342,7 @@ async function exportPhixDatabase(prisma, meta = {}) {
       userCrypto,
       appRegistration,
       autoBackupConfig: autoBackupConfig ?? [],
+      subjectPresetStore: subjectPresetStore ?? [],
       config: [],
       courses,
       students,
@@ -484,6 +489,7 @@ async function clearAllPhixData(tx) {
   await tx.userCrypto.deleteMany();
   await tx.appRegistration.deleteMany();
   if (tx.autoBackupConfig) await tx.autoBackupConfig.deleteMany();
+  if (tx.subjectPresetStore) await tx.subjectPresetStore.deleteMany();
   await tx.appUser.deleteMany();
 }
 
@@ -590,6 +596,7 @@ function countDataSummary(d) {
     userAuswertungshilfe: d.userAuswertungshilfe?.length ?? 0,
     schoolRosterYears: d.schoolRosterYears?.length ?? 0,
     schoolRosterStudents: d.schoolRosterStudents?.length ?? 0,
+    subjectPresetStore: d.subjectPresetStore?.length ?? 0,
   };
 }
 
@@ -629,6 +636,9 @@ async function restorePhixDatabase(prisma, rawPayload) {
       await insertMany(tx, 'UserAuswertungshilfe', d.userAuswertungshilfe ?? []);
       if (d.autoBackupConfig?.length && tx.autoBackupConfig) {
         await insertMany(tx, 'AutoBackupConfig', d.autoBackupConfig);
+      }
+      if (d.subjectPresetStore?.length && tx.subjectPresetStore) {
+        await insertMany(tx, 'SubjectPresetStore', d.subjectPresetStore);
       }
     },
     { maxWait: 60_000, timeout: 300_000 },

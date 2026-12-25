@@ -1,11 +1,31 @@
 import React, { useState, useEffect } from 'react';
-import { Plus, Edit2, Trash2, Sliders, CheckCircle2, XCircle, Sparkles } from 'lucide-react';
+import {
+  Plus,
+  Edit2,
+  Trash2,
+  Sliders,
+  CheckCircle2,
+  XCircle,
+  Sparkles,
+  Copy,
+  ArrowUp,
+  ArrowDown,
+  ArrowDownAZ,
+} from 'lucide-react';
 import {
   getSubjectPresets,
   fetchSubjectPresets,
   saveSubjectPresets,
   DEFAULT_SUBJECT_PRESETS,
+  describeAdvancedWeighting,
+  buildPresetSummary,
+  createPresetId,
 } from '../data/subjectPresets';
+import {
+  showTestsInWeightingRatio,
+  usesTestsPerKlausurRatio,
+  getTestsPerKlausurX,
+} from '../utils/courseWeightingOptions';
 import PresetEditModal from '../components/PresetEditModal';
 import { useDialog } from '../components/PhixDialog';
 
@@ -13,10 +33,10 @@ export default function PresetsView() {
   const [presets, setPresets] = useState(() => getSubjectPresets());
   const [modalOpen, setModalOpen] = useState(false);
   const [selectedPreset, setSelectedPreset] = useState(null);
+  const [busy, setBusy] = useState(false);
   const { showConfirm, showAlert } = useDialog();
 
   useEffect(() => {
-    // Initial fetch vom Server
     void fetchSubjectPresets().then((list) => {
       if (Array.isArray(list)) setPresets(list);
     });
@@ -32,6 +52,23 @@ export default function PresetsView() {
     window.addEventListener('phix-presets-changed', onPresetsChanged);
     return () => window.removeEventListener('phix-presets-changed', onPresetsChanged);
   }, []);
+
+  const persistPresets = async (next) => {
+    setBusy(true);
+    try {
+      const saved = await saveSubjectPresets(next);
+      setPresets(saved);
+      return saved;
+    } catch (err) {
+      await showAlert(
+        err?.message || 'Die Fachpresets konnten nicht gespeichert werden.',
+        { title: 'Speichern fehlgeschlagen' },
+      );
+      throw err;
+    } finally {
+      setBusy(false);
+    }
+  };
 
   const handleOpenCreate = () => {
     setSelectedPreset(null);
@@ -56,8 +93,56 @@ export default function PresetsView() {
     if (!ok) return;
 
     const next = presets.filter((p) => p.id !== preset.id);
-    setPresets(next);
-    await saveSubjectPresets(next);
+    try {
+      await persistPresets(next);
+    } catch {
+      /* Fehlerdialog wurde bereits angezeigt */
+    }
+  };
+
+  const handleDuplicate = async (preset, index) => {
+    const { badge, details } = buildPresetSummary(preset.values);
+    const copy = {
+      id: createPresetId(),
+      name: `${preset.name} (Kopie)`.slice(0, 120),
+      badge,
+      details,
+      values: {
+        ...preset.values,
+        weighting: { ...(preset.values?.weighting || { written: 2, oral: 1, tests: 1 }) },
+      },
+    };
+    const next = [...presets];
+    next.splice(index + 1, 0, copy);
+    try {
+      await persistPresets(next);
+    } catch {
+      /* Fehlerdialog wurde bereits angezeigt */
+    }
+  };
+
+  const handleMove = async (index, delta) => {
+    const target = index + delta;
+    if (target < 0 || target >= presets.length) return;
+    const next = [...presets];
+    const [item] = next.splice(index, 1);
+    next.splice(target, 0, item);
+    try {
+      await persistPresets(next);
+    } catch {
+      /* Fehlerdialog wurde bereits angezeigt */
+    }
+  };
+
+  const handleSortAlpha = async () => {
+    const next = [...presets].sort((a, b) =>
+      String(a.name || '').localeCompare(String(b.name || ''), 'de', { sensitivity: 'base' }),
+    );
+    try {
+      await persistPresets(next);
+    } catch {
+      /* Fehlerdialog wurde bereits angezeigt */
+    }
   };
 
   const handleSavePreset = async (saved) => {
@@ -69,8 +154,7 @@ export default function PresetsView() {
     } else {
       next = [...presets, saved];
     }
-    setPresets(next);
-    await saveSubjectPresets(next);
+    await persistPresets(next);
   };
 
   const handleRestoreDefaults = async () => {
@@ -91,8 +175,11 @@ export default function PresetsView() {
       }
     }
     const next = Array.from(map.values());
-    setPresets(next);
-    await saveSubjectPresets(next);
+    try {
+      await persistPresets(next);
+    } catch {
+      /* Fehlerdialog wurde bereits angezeigt */
+    }
   };
 
   return (
@@ -111,9 +198,22 @@ export default function PresetsView() {
           </p>
         </div>
         <div className="flex gap-2 flex-wrap">
+          {presets.length > 1 && (
+            <button
+              type="button"
+              className="tab secondary flex items-center gap-1.5"
+              disabled={busy}
+              onClick={handleSortAlpha}
+              title="Presets alphabetisch sortieren"
+            >
+              <ArrowDownAZ size={16} aria-hidden />
+              A–Z sortieren
+            </button>
+          )}
           <button
             type="button"
             className="tab secondary flex items-center gap-1.5"
+            disabled={busy}
             onClick={handleRestoreDefaults}
             title="Standardpresets prüfen und ergänzen"
           >
@@ -123,6 +223,7 @@ export default function PresetsView() {
           <button
             type="button"
             className="primary flex items-center gap-1.5"
+            disabled={busy}
             onClick={handleOpenCreate}
           >
             <Plus size={16} strokeWidth={2.5} aria-hidden />
@@ -139,11 +240,11 @@ export default function PresetsView() {
           <p className="text-muted" style={{ maxWidth: '30rem', margin: '0 auto 1.5rem', fontSize: '0.875rem' }}>
             Erstelle eigene Presets für Unterrichtsfächer oder stelle die Standard-Vorlagen wieder her, um Fächer mit einem Klick vorzubereiten.
           </p>
-          <div className="flex justify-center gap-3">
-            <button type="button" className="secondary" onClick={handleRestoreDefaults}>
+          <div className="flex justify-center gap-3 flex-wrap">
+            <button type="button" className="secondary" disabled={busy} onClick={handleRestoreDefaults}>
               Standard-Presets laden
             </button>
-            <button type="button" className="primary" onClick={handleOpenCreate}>
+            <button type="button" className="primary" disabled={busy} onClick={handleOpenCreate}>
               Neues Preset anlegen
             </button>
           </div>
@@ -152,22 +253,36 @@ export default function PresetsView() {
         <div
           style={{
             display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fill, minmax(22rem, 1fr))',
+            gridTemplateColumns: 'repeat(auto-fill, minmax(min(22rem, 100%), 1fr))',
             gap: '1.25rem',
           }}
         >
-          {presets.map((preset) => {
+          {presets.map((preset, index) => {
             const v = preset.values || {};
             const isTestsOn = v.testsWritten !== false;
+            const showTestsRatio = showTestsInWeightingRatio(v);
+            const testsPerKlausur = usesTestsPerKlausurRatio(v);
             const written = v.weighting?.written ?? 2;
             const oral = v.weighting?.oral ?? 1;
             const tests = v.weighting?.tests ?? 1;
             const gradeSystemLabel =
               v.gradeSystem === 'points'
-                ? 'Punktesystem'
+                ? 'Punktesystem (0–15)'
                 : v.gradeSystem === 'points_half'
-                ? 'Punkte (0,5er)'
-                : 'Klassische Noten (1–6)';
+                  ? 'Punkte (0,5er)'
+                  : 'Klassische Noten (1–6)';
+            const advRules = describeAdvancedWeighting(v);
+
+            const ratioDisplay = testsPerKlausur
+              ? `${written} : ${oral}`
+              : showTestsRatio
+                ? `${written} : ${oral} : ${tests}`
+                : `${written} : ${oral}`;
+            const ratioHint = testsPerKlausur
+              ? `(Schr.:Mdl., ${getTestsPerKlausurX(v)}T = 1K)`
+              : showTestsRatio
+                ? '(Schr.:Mdl.:Tests)'
+                : '(Schr.:Mdl.)';
 
             return (
               <div
@@ -187,39 +302,21 @@ export default function PresetsView() {
                 <div>
                   {/* Card Header */}
                   <div className="flex justify-between items-start gap-2 mb-2">
-                    <div>
+                    <div style={{ minWidth: 0 }}>
                       <h2 style={{ margin: 0, fontSize: '1.15rem', fontWeight: 700, color: 'var(--text-main)' }}>
                         {preset.name}
                       </h2>
                       <div className="text-muted" style={{ fontSize: '0.825rem', marginTop: '0.15rem' }}>
-                        Fach: <strong>{v.subject || '—'}</strong>
+                        Fach: <strong>{v.subject || 'Beliebiges Fach (Vorlage)'}</strong>
                       </div>
                     </div>
                     <div className="flex gap-1 flex-wrap justify-end">
                       {v.kursstufe && (
-                        <span
-                          style={{
-                            fontSize: '0.725rem',
-                            fontWeight: 600,
-                            padding: '0.15rem 0.45rem',
-                            borderRadius: '9999px',
-                            background: 'hsl(var(--accent) / 0.15)',
-                            color: 'var(--accent)',
-                          }}
-                        >
+                        <span className="preset-card-badge preset-card-badge--kursstufe">
                           Kursstufe
                         </span>
                       )}
-                      <span
-                        style={{
-                          fontSize: '0.725rem',
-                          fontWeight: 600,
-                          padding: '0.15rem 0.45rem',
-                          borderRadius: '9999px',
-                          background: 'hsl(var(--primary) / 0.15)',
-                          color: 'var(--primary)',
-                        }}
-                      >
+                      <span className="preset-card-badge">
                         {v.hours ?? 2} WStd.
                       </span>
                     </div>
@@ -231,39 +328,33 @@ export default function PresetsView() {
                       display: 'flex',
                       flexDirection: 'column',
                       gap: '0.5rem',
-                      background: 'var(--surface-hover, hsl(var(--muted) / 0.3))',
+                      background: 'var(--surface-muted)',
                       padding: '0.75rem',
                       borderRadius: 'calc(var(--radius) - 2px)',
                       margin: '0.75rem 0',
                       fontSize: '0.825rem',
                     }}
                   >
-                    <div className="flex justify-between items-center">
+                    <div className="flex justify-between items-center gap-2 flex-wrap">
                       <span className="text-muted">Gewichtung:</span>
                       <strong style={{ fontFamily: 'monospace', fontSize: '0.9rem' }}>
-                        {isTestsOn ? `${written} : ${oral} : ${tests}` : `${written} : ${oral}`}
-                        <span className="text-muted" style={{ fontSize: '0.75rem', marginLeft: '0.35rem', fontFamily: 'inherit' }}>
-                          ({isTestsOn ? 'Schr.:Mdl.:Tests' : 'Schr.:Mdl.'})
+                        {ratioDisplay}
+                        <span className="text-muted" style={{ fontSize: '0.75rem', marginLeft: '0.35rem', fontFamily: 'inherit', fontWeight: 400 }}>
+                          {ratioHint}
                         </span>
                       </strong>
                     </div>
 
-                    <div className="flex justify-between items-center">
+                    <div className="flex justify-between items-center gap-2 flex-wrap">
                       <span className="text-muted">Notensystem:</span>
                       <span>{gradeSystemLabel}</span>
                     </div>
 
-                    {v.advancedWeightingEnabled && (
-                      <div className="flex justify-between items-center">
+                    {advRules.length > 0 && (
+                      <div className="flex justify-between items-start gap-2 flex-wrap">
                         <span className="text-muted">Erw. Gewichtung:</span>
-                        <span style={{ color: 'var(--primary)', fontWeight: 500 }}>
-                          {v.testsAsHalfExam
-                            ? 'Tests = halbe Klausur'
-                            : v.testsAsOral
-                            ? 'Tests wie mündlich'
-                            : v.testsPerKlausurEnabled
-                            ? `${v.testsPerKlausur || 10} Tests = 1 KA`
-                            : 'Aktiv'}
+                        <span style={{ color: 'var(--primary)', fontWeight: 500, textAlign: 'right' }}>
+                          {advRules.join(' · ')}
                         </span>
                       </div>
                     )}
@@ -282,30 +373,71 @@ export default function PresetsView() {
                 <div
                   style={{
                     display: 'flex',
-                    justifyContent: 'flex-end',
+                    justifyContent: 'space-between',
+                    alignItems: 'center',
                     gap: '0.5rem',
+                    flexWrap: 'wrap',
                     borderTop: '1px solid var(--border)',
                     paddingTop: '0.75rem',
                   }}
                 >
-                  <button
-                    type="button"
-                    className="tab secondary flex items-center gap-1.5"
-                    onClick={() => handleOpenEdit(preset)}
-                    style={{ fontSize: '0.825rem', padding: '0.35rem 0.65rem' }}
-                  >
-                    <Edit2 size={14} aria-hidden />
-                    Bearbeiten
-                  </button>
-                  <button
-                    type="button"
-                    className="danger flex items-center gap-1.5"
-                    onClick={() => handleDelete(preset)}
-                    style={{ fontSize: '0.825rem', padding: '0.35rem 0.65rem' }}
-                  >
-                    <Trash2 size={14} aria-hidden />
-                    Löschen
-                  </button>
+                  <div className="flex gap-1">
+                    <button
+                      type="button"
+                      className="tab secondary"
+                      disabled={busy || index === 0}
+                      onClick={() => handleMove(index, -1)}
+                      title="Nach oben verschieben"
+                      aria-label={`Preset „${preset.name}“ nach oben verschieben`}
+                      style={{ padding: '0.35rem 0.45rem' }}
+                    >
+                      <ArrowUp size={14} aria-hidden />
+                    </button>
+                    <button
+                      type="button"
+                      className="tab secondary"
+                      disabled={busy || index === presets.length - 1}
+                      onClick={() => handleMove(index, 1)}
+                      title="Nach unten verschieben"
+                      aria-label={`Preset „${preset.name}“ nach unten verschieben`}
+                      style={{ padding: '0.35rem 0.45rem' }}
+                    >
+                      <ArrowDown size={14} aria-hidden />
+                    </button>
+                    <button
+                      type="button"
+                      className="tab secondary"
+                      disabled={busy}
+                      onClick={() => handleDuplicate(preset, index)}
+                      title="Preset duplizieren"
+                      aria-label={`Preset „${preset.name}“ duplizieren`}
+                      style={{ padding: '0.35rem 0.45rem' }}
+                    >
+                      <Copy size={14} aria-hidden />
+                    </button>
+                  </div>
+                  <div className="flex gap-2">
+                    <button
+                      type="button"
+                      className="tab secondary flex items-center gap-1.5"
+                      disabled={busy}
+                      onClick={() => handleOpenEdit(preset)}
+                      style={{ fontSize: '0.825rem', padding: '0.35rem 0.65rem' }}
+                    >
+                      <Edit2 size={14} aria-hidden />
+                      Bearbeiten
+                    </button>
+                    <button
+                      type="button"
+                      className="danger flex items-center gap-1.5"
+                      disabled={busy}
+                      onClick={() => handleDelete(preset)}
+                      style={{ fontSize: '0.825rem', padding: '0.35rem 0.65rem' }}
+                    >
+                      <Trash2 size={14} aria-hidden />
+                      Löschen
+                    </button>
+                  </div>
                 </div>
               </div>
             );
@@ -327,18 +459,7 @@ export default function PresetsView() {
 function OptionPill({ label, active }) {
   return (
     <span
-      style={{
-        display: 'inline-flex',
-        alignItems: 'center',
-        gap: '0.25rem',
-        padding: '0.15rem 0.45rem',
-        borderRadius: '4px',
-        fontSize: '0.75rem',
-        fontWeight: 500,
-        background: active ? 'hsl(142 71% 45% / 0.12)' : 'hsl(var(--muted) / 0.4)',
-        color: active ? 'hsl(142 71% 35%)' : 'var(--text-muted)',
-        border: `1px solid ${active ? 'hsl(142 71% 45% / 0.3)' : 'transparent'}`,
-      }}
+      className={`preset-option-pill${active ? ' preset-option-pill--active' : ''}`}
     >
       {active ? <CheckCircle2 size={12} aria-hidden /> : <XCircle size={12} style={{ opacity: 0.6 }} aria-hidden />}
       {label}

@@ -130,6 +130,7 @@ export default function AdvancedWeightingSettings({
               {testsPerKlausurEnabled ? (
                 <span className="settings-tests-per-klausur-inline-label">
                   <DeferredNumberInput
+                    name="testsPerKlausur"
                     className="course-meta-control settings-tests-per-klausur-x"
                     integer
                     min={1}
@@ -204,6 +205,7 @@ export default function AdvancedWeightingSettings({
                   Referat zählt zu
                   {' '}
                   <DeferredNumberInput
+                    name="referatWrittenPercent"
                     className="course-meta-control settings-tests-per-klausur-x"
                     integer
                     min={0}
@@ -234,6 +236,7 @@ export default function AdvancedWeightingSettings({
                   Referat zählt zu
                   {' '}
                   <DeferredNumberInput
+                    name="referatOralPercent"
                     className="course-meta-control settings-tests-per-klausur-x"
                     integer
                     min={0}
@@ -264,6 +267,7 @@ export default function AdvancedWeightingSettings({
                   Referat zählt zu
                   {' '}
                   <DeferredNumberInput
+                    name="referatFinalPercent"
                     className="course-meta-control settings-tests-per-klausur-x"
                     integer
                     min={0}

@@ -67,6 +67,13 @@ model AppRegistration {
   registeredBy   String   @default("")
 }
 
+/** Globale Fachpresets (max. 1 Zeile, id=1) — unterscheidet „nie initialisiert“ von „bewusst leer []“. */
+model SubjectPresetStore {
+  id        Int      @id @default(1)
+  presets   Json     @default("[]")
+  updatedAt DateTime @default(now()) @updatedAt
+}
+
 /** Globale Konfiguration für automatische Backups (max. 1 Zeile, id=1). */
 model AutoBackupConfig {
   id               Int       @id @default(1)

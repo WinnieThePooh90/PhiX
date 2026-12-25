@@ -1,12 +1,13 @@
-import React, { useState, useEffect, useMemo, useRef } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { createPortal } from 'react-dom';
-import { ChevronDown, Sparkles, CheckCircle } from 'lucide-react';
+import { CheckCircle } from 'lucide-react';
 import { useData } from '../store/DataContext';
+import { useAuth } from '../store/AuthContext';
+import { userHasAdminRights } from '../utils/userAdmin';
 import { useDialog } from '../components/PhixDialog';
 import {
   normalizeCourseGradeSystem,
   isPointsBasedGradeSystem,
-  isHalfPointsGradeSystem,
   isSportSubject,
 } from '../utils/calculator';
 import { parseGradeFromClassCell } from '../utils/schoolRosterXlsxImport';
@@ -19,7 +20,14 @@ import DeferredNumberInput from '../components/DeferredNumberInput';
 import { showTestsInWeightingRatio, isTestsWeightComputed, resolveCourseWeighting, formatComputedTestsWeight, describeTestsPerKlausurWeighting, patchAdvancedWeightingToggle, resolveReferatModeToggle } from '../utils/courseWeightingOptions';
 import { selectInputOnFocus } from '../utils/selectOnFocus';
 import { findMissingCustomGradingKeysForReactivation, isCourseArchived } from '../utils/courseArchive';
-import { getSubjectPresets, fetchSubjectPresets, applySubjectPresetToConfig } from '../data/subjectPresets';
+import {
+  fetchSubjectPresets,
+  saveSubjectPresets,
+  applySubjectPresetToConfig,
+  buildPresetValuesFromCourse,
+} from '../data/subjectPresets';
+import SubjectPresetPicker from '../components/SubjectPresetPicker';
+import PresetEditModal from '../components/PresetEditModal';
 
 const ROSTER_GRADES = [5, 6, 7, 8, 9, 10, 11, 12, 13];
 
@@ -50,11 +58,15 @@ export default function SettingsView() {
     updateProject,
     gfsEntries,
     updateGfsEntry,
+    referatEntries,
+    updateReferatEntry,
     schoolRosterYears,
     activeSchoolRosterYearId,
     setActiveSchoolRosterYearId,
     schoolRosterStudents,
   } = useData();
+  const { currentUser } = useAuth();
+  const isAdminUser = userHasAdminRights(currentUser);
   const { showConfirm, showAlert } = useDialog();
   const [newFirstName, setNewFirstName] = useState('');
   const [newLastName, setNewLastName] = useState('');
@@ -73,69 +85,94 @@ export default function SettingsView() {
   const [deleteModalOpen, setDeleteModalOpen] = useState(false);
   const [archivingCourse, setArchivingCourse] = useState(false);
   const [reactivatingCourse, setReactivatingCourse] = useState(false);
-  const [availablePresets, setAvailablePresets] = useState(() => getSubjectPresets());
-  const [presetsOpen, setPresetsOpen] = useState(false);
   const [presetNotice, setPresetNotice] = useState(null);
-  const presetsWrapRef = useRef(null);
+  const [savePresetModalOpen, setSavePresetModalOpen] = useState(false);
+  const [savePresetDraft, setSavePresetDraft] = useState(null);
 
   useEffect(() => {
-    void fetchSubjectPresets().then((list) => {
-      if (Array.isArray(list) && list.length > 0) setAvailablePresets(list);
-    });
-    const onPresetsChanged = (e) => {
-      if (Array.isArray(e.detail)) setAvailablePresets(e.detail);
-      else setAvailablePresets(getSubjectPresets());
-    };
-    window.addEventListener('phix-presets-changed', onPresetsChanged);
-    return () => window.removeEventListener('phix-presets-changed', onPresetsChanged);
-  }, []);
-
-  useEffect(() => {
-    if (!presetsOpen) return;
-    const handleClickOutside = (e) => {
-      if (presetsWrapRef.current && !presetsWrapRef.current.contains(e.target)) {
-        setPresetsOpen(false);
-      }
-    };
-    const handleKeyDown = (e) => {
-      if (e.key === 'Escape') setPresetsOpen(false);
-    };
-    document.addEventListener('mousedown', handleClickOutside);
-    document.addEventListener('keydown', handleKeyDown);
-    return () => {
-      document.removeEventListener('mousedown', handleClickOutside);
-      document.removeEventListener('keydown', handleKeyDown);
-    };
-  }, [presetsOpen]);
-
-  useEffect(() => {
-    if (!presetNotice) return;
+    if (!presetNotice) return undefined;
     const t = setTimeout(() => setPresetNotice(null), 5000);
     return () => clearTimeout(t);
   }, [presetNotice]);
 
+  const hasHalbjahr2Entries = () => (
+    Object.values(exams || {}).some((e) => e?.halbjahr && e.halbjahr !== '1')
+    || Object.values(orals || {}).some((o) => o?.halbjahr && o.halbjahr !== '1')
+    || Object.values(tests || {}).some((t) => t?.halbjahr && t.halbjahr !== '1')
+    || Object.values(projects || {}).some((p) => p?.halbjahr && p.halbjahr !== '1')
+    || (Array.isArray(gfsEntries) ? gfsEntries : []).some((r) => r?.halbjahr && r.halbjahr !== '1')
+    || (Array.isArray(referatEntries) ? referatEntries : []).some((r) => r?.halbjahr && r.halbjahr !== '1')
+  );
+
+  const moveCourseEntriesToHalbjahr1 = () => {
+    for (const id of Object.keys(exams || {})) {
+      const e = exams?.[id];
+      if (e?.halbjahr !== '1') updateExam(id, 'halbjahr', '1');
+    }
+    for (const id of Object.keys(orals || {})) {
+      const o = orals?.[id];
+      if (o?.halbjahr !== '1') updateOral(id, 'halbjahr', '1');
+    }
+    for (const id of Object.keys(tests || {})) {
+      const t = tests?.[id];
+      if (t?.halbjahr !== '1') updateTest(id, 'halbjahr', '1');
+    }
+    for (const id of Object.keys(projects || {})) {
+      const p = projects?.[id];
+      if (p?.halbjahr !== '1') updateProject(id, 'halbjahr', '1');
+    }
+    for (const row of Array.isArray(gfsEntries) ? gfsEntries : []) {
+      if (row?.halbjahr !== '1') updateGfsEntry(row.id, 'halbjahr', '1');
+    }
+    for (const row of Array.isArray(referatEntries) ? referatEntries : []) {
+      if (row?.halbjahr !== '1') updateReferatEntry(row.id, 'halbjahr', '1');
+    }
+  };
+
   const handleApplyPreset = async (preset) => {
-    setPresetsOpen(false);
     if (!preset?.values) return;
 
-    if (config?.kursstufe === true && preset.values.kursstufe === false) {
-      const prev = normalizeCourseGradeSystem(config?.gradeSystem);
-      if (isPointsBasedGradeSystem(prev)) {
-        const ok = await confirmGradeSystemChange();
-        if (!ok) return;
-        await migrateGradingSystem(prev, 'classic');
-      }
+    const prevGs = normalizeCourseGradeSystem(config?.gradeSystem);
+    const nextKursstufe = preset.values.kursstufe === true;
+    const nextGs = normalizeCourseGradeSystem(
+      preset.values.gradeSystem ?? (nextKursstufe ? 'points' : 'classic'),
+    );
+
+    if (prevGs !== nextGs) {
+      const ok = await confirmGradeSystemChange();
+      if (!ok) return;
+      await migrateGradingSystem(prevGs, nextGs);
+    } else if (config?.kursstufe !== true && nextKursstufe && hasHalbjahr2Entries()) {
+      const ok = await showConfirm(
+        'Das Preset aktiviert die Kursstufe. Bestehende Einträge aus Halbjahr 2 werden dabei auf Halbjahr 1 umgestellt. Fortfahren?',
+        { title: 'Kursstufe aktivieren', confirmLabel: 'Fortfahren', cancelLabel: 'Abbrechen' },
+      );
+      if (!ok) return;
     }
 
-    setConfig((prev) => {
-      const merged = applySubjectPresetToConfig(prev, preset);
-      if (config?.kursstufe === true && preset.values.kursstufe === false) {
-        merged.gradeSystem = 'classic';
-      }
-      return merged;
-    });
+    if (config?.kursstufe !== true && nextKursstufe) {
+      moveCourseEntriesToHalbjahr1();
+    }
 
+    setConfig((prev) => applySubjectPresetToConfig(prev, preset));
     setPresetNotice(`Preset „${preset.name}“ wurde angewendet.`);
+  };
+
+  const handleOpenSaveCurrentAsPreset = () => {
+    if (!config) return;
+    const subjectName = String(config.subject ?? '').trim();
+    setSavePresetDraft({
+      name: subjectName,
+      values: buildPresetValuesFromCourse(config),
+    });
+    setSavePresetModalOpen(true);
+  };
+
+  const handleSaveCurrentAsPreset = async (savedPreset) => {
+    const latest = await fetchSubjectPresets();
+    const list = Array.isArray(latest) ? latest : [];
+    await saveSubjectPresets([...list, savedPreset]);
+    setPresetNotice(`Preset „${savedPreset.name}“ wurde gespeichert.`);
   };
 
   const classFieldForGrade = config?.className || config?.class;
@@ -262,25 +299,7 @@ export default function SettingsView() {
     if (checked) {
       // Kursstufe = nur ein Schul-/Halbjahr: Alle bestehenden Einträge auf HJ1 setzen
       // (damit die Übersicht auch bei älteren Kursdaten konsistent bleibt).
-      for (const id of Object.keys(exams || {})) {
-        const e = exams?.[id];
-        if (e?.halbjahr !== '1') updateExam(id, 'halbjahr', '1');
-      }
-      for (const id of Object.keys(orals || {})) {
-        const o = orals?.[id];
-        if (o?.halbjahr !== '1') updateOral(id, 'halbjahr', '1');
-      }
-      for (const id of Object.keys(tests || {})) {
-        const t = tests?.[id];
-        if (t?.halbjahr !== '1') updateTest(id, 'halbjahr', '1');
-      }
-      for (const id of Object.keys(projects || {})) {
-        const p = projects?.[id];
-        if (p?.halbjahr !== '1') updateProject(id, 'halbjahr', '1');
-      }
-      for (const row of Array.isArray(gfsEntries) ? gfsEntries : []) {
-        if (row?.halbjahr !== '1') updateGfsEntry(row.id, 'halbjahr', '1');
-      }
+      moveCourseEntriesToHalbjahr1();
     }
     if (!checked && isPointsBasedGradeSystem(prev)) {
       await migrateGradingSystem(prev, 'classic');
@@ -536,55 +555,15 @@ export default function SettingsView() {
       <div className="flex justify-between items-center mb-4 gap-3 flex-wrap">
         <h2 style={{ margin: 0 }}>Allgemeine Einstellungen</h2>
         <div className="flex gap-2 flex-wrap items-center">
-          <div className="subject-presets-wrap" ref={presetsWrapRef}>
-            <button
-              type="button"
-              className="tab secondary course-archived-allow subject-presets-btn"
-              disabled={isCourseArchived(config)}
-              onClick={() => setPresetsOpen((o) => !o)}
-              aria-haspopup="menu"
-              aria-expanded={presetsOpen}
-              title="Fachpresets auswählen"
-            >
-              <Sparkles size={15} aria-hidden />
-              <span>Fachpresets</span>
-              <ChevronDown
-                size={14}
-                style={{
-                  transform: presetsOpen ? 'rotate(180deg)' : 'none',
-                  transition: 'transform 0.15s ease',
-                }}
-                aria-hidden
-              />
-            </button>
-            {presetsOpen && (
-              <div className="subject-presets-dropdown glass-panel" role="menu" aria-label="Fachpresets">
-                <div className="subject-presets-header">
-                  <span className="subject-presets-title">Fachpreset auswählen</span>
-                  <span className="subject-presets-subtitle">
-                    Wähle ein Fach, um Voreinstellungen für Wochenstunden, Gewichtung und Optionen zu laden.
-                  </span>
-                </div>
-                <div className="subject-presets-list">
-                  {availablePresets.map((preset) => (
-                    <button
-                      key={preset.id}
-                      type="button"
-                      className="subject-preset-item"
-                      role="menuitem"
-                      onClick={() => handleApplyPreset(preset)}
-                    >
-                      <div className="subject-preset-item-top">
-                        <strong className="subject-preset-item-name">{preset.name}</strong>
-                        {preset.badge && <span className="subject-preset-item-badge">{preset.badge}</span>}
-                      </div>
-                      {preset.details && <span className="subject-preset-item-desc">{preset.details}</span>}
-                    </button>
-                  ))}
-                </div>
-              </div>
-            )}
-          </div>
+          <SubjectPresetPicker
+            disabled={isCourseArchived(config)}
+            onSelect={handleApplyPreset}
+            onSaveCurrentAsPreset={
+              isAdminUser && !isCourseArchived(config)
+                ? handleOpenSaveCurrentAsPreset
+                : null
+            }
+          />
           {!isCourseArchived(config) ? (
             <button
               type="button"
@@ -1242,6 +1221,17 @@ export default function SettingsView() {
             </table>
           </div>
           </section>
+      {isAdminUser && (
+        <PresetEditModal
+          open={savePresetModalOpen}
+          preset={savePresetDraft}
+          onSave={handleSaveCurrentAsPreset}
+          onClose={() => {
+            setSavePresetModalOpen(false);
+            setSavePresetDraft(null);
+          }}
+        />
+      )}
     </div>
   );
 }

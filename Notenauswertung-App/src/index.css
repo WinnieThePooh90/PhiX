@@ -8350,6 +8350,11 @@ tbody tr:hover td.gfs-gehalten-td--checked {
   animation: phixPresetsFadeIn 0.15s ease-out;
 }
 
+.subject-presets-dropdown--left {
+  right: auto;
+  left: 0;
+}
+
 @keyframes phixPresetsFadeIn {
   from {
     opacity: 0;
@@ -8383,10 +8388,43 @@ tbody tr:hover td.gfs-gehalten-td--checked {
   line-height: 1.35;
 }
 
+.subject-presets-search {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.subject-presets-search__icon {
+  position: absolute;
+  left: 0.6rem;
+  color: var(--text-muted);
+  pointer-events: none;
+}
+
+.subject-presets-search__input {
+  width: 100%;
+  padding: 0.4rem 0.6rem 0.4rem 2rem;
+  font-size: 0.825rem;
+  border-radius: calc(var(--radius) - 2px);
+  border: 1px solid var(--border);
+  background: var(--surface-muted);
+  color: var(--text-main);
+}
+
 .subject-presets-list {
   display: flex;
   flex-direction: column;
   gap: 0.35rem;
+  max-height: min(22rem, 55vh);
+  overflow-y: auto;
+  padding-right: 0.15rem;
+}
+
+.subject-presets-empty {
+  padding: 0.85rem 0.5rem;
+  text-align: center;
+  font-size: 0.8rem;
+  color: var(--text-muted);
 }
 
 .subject-preset-item {
@@ -8395,7 +8433,7 @@ tbody tr:hover td.gfs-gehalten-td--checked {
   gap: 0.25rem;
   padding: 0.6rem 0.75rem;
   border-radius: calc(var(--radius) - 2px);
-  background: var(--surface-hover, hsl(var(--muted) / 0.35));
+  background: var(--surface-muted);
   border: 1px solid transparent;
   cursor: pointer;
   text-align: left;
@@ -8405,9 +8443,14 @@ tbody tr:hover td.gfs-gehalten-td--checked {
 
 .subject-preset-item:hover,
 .subject-preset-item:focus-visible {
-  background: hsl(var(--primary) / 0.12);
-  border-color: hsl(var(--primary) / 0.35);
+  background: hsl(var(--brand-hsl) / 0.12);
+  border-color: hsl(var(--brand-hsl) / 0.35);
   transform: translateY(-1px);
+}
+
+.subject-preset-item--selected {
+  background: hsl(var(--brand-hsl) / 0.1);
+  border-color: hsl(var(--brand-hsl) / 0.45);
 }
 
 .subject-preset-item-top {
@@ -8418,6 +8461,9 @@ tbody tr:hover td.gfs-gehalten-td--checked {
 }
 
 .subject-preset-item-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
   font-size: 0.95rem;
   font-weight: 600;
   color: var(--text-main);
@@ -8428,7 +8474,7 @@ tbody tr:hover td.gfs-gehalten-td--checked {
   font-weight: 600;
   padding: 0.15rem 0.45rem;
   border-radius: 9999px;
-  background: hsl(var(--primary) / 0.15);
+  background: hsl(var(--brand-hsl) / 0.14);
   color: var(--primary);
   white-space: nowrap;
 }
@@ -8439,15 +8485,77 @@ tbody tr:hover td.gfs-gehalten-td--checked {
   line-height: 1.35;
 }
 
+.subject-presets-footer {
+  padding-top: 0.45rem;
+  border-top: 1px solid var(--border);
+}
+
+.subject-presets-footer-btn {
+  width: 100%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  padding: 0.45rem 0.65rem;
+  font-size: 0.8rem;
+  font-weight: 600;
+  border-radius: calc(var(--radius) - 2px);
+  border: 1px dashed hsl(var(--brand-hsl) / 0.4);
+  background: transparent;
+  color: var(--primary);
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+.subject-presets-footer-btn:hover,
+.subject-presets-footer-btn:focus-visible {
+  background: hsl(var(--brand-hsl) / 0.1);
+  border-color: hsl(var(--brand-hsl) / 0.6);
+}
+
 .preset-applied-banner {
   padding: 0.6rem 0.85rem;
   border-radius: var(--radius);
-  background: hsl(var(--primary) / 0.12);
-  border: 1px solid hsl(var(--primary) / 0.3);
+  background: hsl(var(--brand-hsl) / 0.12);
+  border: 1px solid hsl(var(--brand-hsl) / 0.3);
   color: var(--text-main);
   font-size: 0.875rem;
   margin-bottom: 1rem;
   animation: phixPresetsFadeIn 0.2s ease-out;
+}
+
+.preset-card-badge {
+  font-size: 0.725rem;
+  font-weight: 600;
+  padding: 0.15rem 0.5rem;
+  border-radius: 9999px;
+  background: hsl(var(--brand-hsl) / 0.14);
+  color: var(--primary);
+  white-space: nowrap;
+}
+
+.preset-card-badge--kursstufe {
+  background: hsl(var(--success-hsl) / 0.16);
+  color: var(--success);
+}
+
+.preset-option-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.15rem 0.45rem;
+  border-radius: 4px;
+  font-size: 0.75rem;
+  font-weight: 500;
+  background: var(--surface-muted);
+  color: var(--text-muted);
+  border: 1px solid transparent;
+}
+
+.preset-option-pill--active {
+  background: hsl(var(--success-hsl) / 0.14);
+  color: var(--success);
+  border-color: hsl(var(--success-hsl) / 0.35);
 }
 
 

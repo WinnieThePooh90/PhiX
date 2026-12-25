@@ -34,6 +34,7 @@ export default function DeferredNumberInput({
   id,
   onFocus,
   onBlur,
+  onKeyDown,
   onMouseDown,
   onClick,
   ...rest
@@ -72,6 +73,12 @@ export default function DeferredNumberInput({
         setEditing(false);
         commit();
         onBlur?.(e);
+      }}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter') {
+          commit();
+        }
+        onKeyDown?.(e);
       }}
       onMouseDown={onMouseDown}
       onClick={onClick}

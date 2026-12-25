@@ -4,6 +4,17 @@
  */
 export const CHANGELOG_ITEMS = [
   {
+    build: 576,
+    date: '25.12.2026',
+    title: 'Fachpresets: Bugfixes, Auswahl bei neuen Fächern & Komfortfunktionen',
+    highlights: [
+      'Fachpresets werden nun dauerhaft in der Datenbank (inkl. Backup/Werksreset) statt in einer temporären Datei gespeichert.',
+      'Presets können jetzt auch direkt beim Anlegen neuer Fächer ausgewählt werden (inkl. Suchfeld ab 5 Presets und Scrollbar).',
+      'Behebung mehrerer Logik-, Migrations- und Anzeige-Bugs (u. a. Notensystem-/Halbjahres-Migration, Erhalt von Klassenlehrer/Album, Gewichtung 0, points_half in Kursstufe, CSS/Dark-Mode).',
+      'Neue Optionen: optionales Fachfeld für allgemeine Vorlagen, Duplizieren, Reihenfolge/A–Z-Sortierung sowie „Aktuelles Fach als Preset speichern“ für Admins.',
+    ],
+  },
+  {
     build: 575,
     date: '09.12.2026',
     title: 'Eigener Notenschlüssel: Direkte Eingabe ohne Auto-Anpassung',

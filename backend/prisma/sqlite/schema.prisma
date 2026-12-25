@@ -69,6 +69,13 @@ model AppRegistration {
   registeredBy   String   @default("")
 }
 
+/** Globale Fachpresets (max. 1 Zeile, id=1). */
+model SubjectPresetStore {
+  id        Int      @id @default(1)
+  presets   Json     @default("[]")
+  updatedAt DateTime @default(now()) @updatedAt
+}
+
 model AutoBackupConfig {
   id               Int       @id @default(1)
   enabled          Boolean   @default(false)
