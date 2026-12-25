@@ -27,4 +27,5 @@ backend/.env
 # Lokale Generatoren & Dokumente
 KeyGen/
 schnellstart.html
+zugaenge.md
 

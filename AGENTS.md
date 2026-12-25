@@ -14,3 +14,9 @@
 
 ## Changelog
 - **Changelog im Loginfenster anpassen**: Bei jedem Prompt/Auftrag, der eine Änderung am Programm vornimmt, muss der Changelog im Loginfenster an die Versionsnummer und den Zeitstempel angepasst werden und mit einem kurzen Satz die Änderungen beschrieben werden.
+
+## Zugänge und Passwörter
+SSH-Zugänge und Passwörter liegen in zugaenge.md. Diese Datei darf nicht ohne konkrete Anweiseung verändert oder gelöscht werden. Auch darf sie nicht ins github-Repository übertragen werden.
+
+## Automatisches Sync und Build
+Nach jeder Änderung soll automatisch in das github Repository committed und gesynct werden. Danach soll auf dem Host-PC sudo git pull ausgeführt werden und anschließend der docker-container neu gebaut und gestartet werden.
