@@ -302,14 +302,14 @@ export async function saveSubjectPresets(presets) {
     throw new Error('Presets müssen ein Array sein.');
   }
 
+  const headers = authHeaders();
+  headers.set('Content-Type', 'application/json');
+
   let res;
   try {
     res = await apiFetch('/api/subject-presets', {
       method: 'PUT',
-      headers: {
-        ...authHeaders(),
-        'Content-Type': 'application/json',
-      },
+      headers,
       body: JSON.stringify(presets),
     });
   } catch {

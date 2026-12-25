@@ -4,6 +4,14 @@
  */
 export const CHANGELOG_ITEMS = [
   {
+    build: 577,
+    date: '25.12.2026',
+    title: 'Fix: Fachpresets speichern ohne Abmeldung',
+    highlights: [
+      'Fehler beim Speichern/Duplizieren von Fachpresets behoben: der Krypto-Session-Header wurde beim PUT-Aufruf durch falsches Spreaden von Headers verworfen (HTTP 423 → Abmeldung).',
+    ],
+  },
+  {
     build: 576,
     date: '25.12.2026',
     title: 'Fachpresets: Bugfixes, Auswahl bei neuen Fächern & Komfortfunktionen',

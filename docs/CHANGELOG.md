@@ -4,6 +4,11 @@ Kurzbeschreibung der wesentlichen Änderungen pro **Build** (`PHIX_BUILD` in [`A
 
 Ältere Builds (vor 434): siehe Git-Historie (`git log --oneline`).
 
+## Build 577 (2026-12-25)
+
+Fix beim Speichern/Duplizieren von Fachpresets:
+- **Krypto-Session-Header korrekt übergeben**: In `saveSubjectPresets` (`Notenauswertung-App/src/data/subjectPresets.js`) wurde `authHeaders()` (eine `Headers`-Instanz) fälschlicherweise per Object-Spread (`{ ...authHeaders() }`) übergeben, wodurch `X-Phix-Crypto-Token` fehlte, das Backend mit HTTP `423` antwortete und die App die Sitzung abmeldete.
+
 ## Build 576 (2026-12-25)
 
 Fachpresets überarbeitet, Fehler behoben und für neue Fächer verfügbar:
