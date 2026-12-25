@@ -4,6 +4,15 @@
  */
 export const CHANGELOG_ITEMS = [
   {
+    build: 578,
+    date: '25.12.2026',
+    title: 'Fachpresets: Wochenstunden optional',
+    highlights: [
+      'Wochenstunden können in Fachpresets nun leer gelassen werden (`hours: null`), ohne dass automatisch 2 WStd. angezeigt oder gesetzt werden.',
+      'Beim Anwenden eines Presets ohne Wochenstunden bleibt der bestehende Kurswert erhalten.',
+    ],
+  },
+  {
     build: 577,
     date: '25.12.2026',
     title: 'Fix: Fachpresets speichern ohne Abmeldung',

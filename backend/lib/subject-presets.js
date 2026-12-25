@@ -175,11 +175,16 @@ function normalizeSubjectPresetValues(rawValues, { strict = false } = {}) {
   }
 
   const kursstufe = src.kursstufe === true;
-  const rawHours = src.hours === undefined || src.hours === null || src.hours === '' ? 2 : Number(src.hours);
-  if (strict && (!Number.isFinite(rawHours) || rawHours < 1 || rawHours > 20)) {
-    throw new PresetValidationError('Wochenstunden müssen zwischen 1 und 20 liegen.');
+  let hours = null;
+  if (src.hours !== undefined && src.hours !== null && String(src.hours).trim() !== '') {
+    const rawHours = Number(String(src.hours).replace(',', '.'));
+    if (strict && (!Number.isFinite(rawHours) || rawHours < 1 || rawHours > 20)) {
+      throw new PresetValidationError('Wochenstunden müssen zwischen 1 und 20 liegen (oder leer bleiben).');
+    }
+    if (Number.isFinite(rawHours) && rawHours >= 1) {
+      hours = Math.min(20, Math.round(rawHours));
+    }
   }
-  const hours = Number.isFinite(rawHours) && rawHours >= 1 ? Math.min(20, Math.round(rawHours)) : 2;
 
   const rawGradeSystem = String(src.gradeSystem ?? '').trim();
   const gradeSystem = ALLOWED_GRADE_SYSTEMS.has(rawGradeSystem)

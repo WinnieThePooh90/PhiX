@@ -26,7 +26,7 @@ const DEFAULT_FORM = {
   name: '',
   subject: '',
   kursstufe: false,
-  hours: 2,
+  hours: '',
   gradeSystem: 'classic',
   weighting: { written: 2, oral: 1, tests: 1 },
   advancedWeightingEnabled: false,
@@ -56,9 +56,11 @@ function readFormNumber(formEl, name, opts) {
 
 function buildInitialForm(preset) {
   if (!preset) return DEFAULT_FORM;
+  const normalized = normalizePresetValues(preset.values);
   return {
     name: preset.name || '',
-    ...normalizePresetValues(preset.values),
+    ...normalized,
+    hours: normalized.hours != null ? String(normalized.hours) : '',
   };
 }
 
@@ -145,8 +147,18 @@ function PresetEditModalInner({ preset, onSave, onClose }) {
       return;
     }
 
-    // Aktuelle DOM-Werte synchron auslesen, falls der Nutzer direkt „Enter“ im DeferredNumberInput drückt
-    const hours = readFormNumber(formEl, 'hours', { integer: true, min: 1, max: 20, defaultValue: 2 }) ?? form.hours;
+    // Aktuelle DOM-Werte synchron auslesen, falls der Nutzer direkt „Enter“ im Eingabefeld drückt
+    const hoursEl = formEl?.elements?.namedItem?.('hours');
+    const rawHoursStr = typeof hoursEl?.value === 'string' ? hoursEl.value.trim() : String(form.hours ?? '').trim();
+    let hours = null;
+    if (rawHoursStr !== '') {
+      const parsedHours = Number(rawHoursStr.replace(',', '.'));
+      if (!Number.isFinite(parsedHours) || parsedHours < 1 || parsedHours > 20) {
+        setError('Wochenstunden müssen zwischen 1 und 20 liegen (oder leer bleiben).');
+        return;
+      }
+      hours = Math.round(parsedHours);
+    }
     const written = readFormNumber(formEl, 'written', { min: 0, defaultValue: 0 }) ?? form.weighting?.written ?? 0;
     const oral = readFormNumber(formEl, 'oral', { min: 0, defaultValue: 0 }) ?? form.weighting?.oral ?? 0;
     const tests = testsWeightComputed
@@ -313,19 +325,21 @@ function PresetEditModalInner({ preset, onSave, onClose }) {
               </div>
               <div>
                 <label className="text-muted" style={{ display: 'block', marginBottom: '0.25rem', fontSize: '0.85rem' }}>
-                  Wochenstunden
+                  Wochenstunden (optional)
                 </label>
-                <DeferredNumberInput
+                <input
+                  type="text"
+                  inputMode="numeric"
                   name="hours"
-                  integer
-                  min={1}
-                  max={20}
-                  defaultValue={2}
-                  value={form.hours}
-                  onChange={(v) => setForm((p) => ({ ...p, hours: v }))}
+                  value={form.hours ?? ''}
+                  onChange={(e) => setForm((p) => ({ ...p, hours: e.target.value }))}
                   onFocus={selectInputOnFocus}
+                  placeholder="Leer = unverändert"
                   className="w-full"
                 />
+                <span className="text-muted" style={{ display: 'block', fontSize: '0.72rem', marginTop: '0.2rem' }}>
+                  Leer lassen, wenn variabel (beim Anwenden unverändert).
+                </span>
               </div>
               <div>
                 <label className="text-muted" style={{ display: 'block', marginBottom: '0.25rem', fontSize: '0.85rem' }}>

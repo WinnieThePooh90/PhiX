@@ -104,7 +104,7 @@ describe('subject-presets (Persistenz, Validierung & Zusammenfassung)', () => {
     assert.deepEqual(reloaded, []);
   });
 
-  it('bewahrt Gewichtung 0 (z. B. 0:1) und erlaubt leeren Fachnamen (E1)', () => {
+  it('bewahrt Gewichtung 0 (z. B. 0:1) und erlaubt leeren Fachnamen sowie leere Wochenstunden', () => {
     const [preset] = normalizeSubjectPresetsPayload([
       {
         id: 'nebenfach',
@@ -112,7 +112,7 @@ describe('subject-presets (Persistenz, Validierung & Zusammenfassung)', () => {
         values: {
           subject: '',
           kursstufe: false,
-          hours: 1,
+          hours: null,
           gradeSystem: 'classic',
           weighting: { written: 0, oral: 1, tests: 0 },
           testsWritten: false,
@@ -123,9 +123,19 @@ describe('subject-presets (Persistenz, Validierung & Zusammenfassung)', () => {
       },
     ]);
     assert.equal(preset.values.subject, '');
+    assert.equal(preset.values.hours, null);
     assert.equal(preset.values.weighting.written, 0);
     assert.equal(preset.values.weighting.oral, 1);
-    assert.equal(preset.badge, '1 WStd. · 0:1');
+    assert.equal(preset.badge, '0:1');
+    assert.doesNotMatch(preset.details, /Wochenstunden/);
+    assert.throws(
+      () => normalizeSubjectPresetValues({ hours: 0, weighting: { written: 1, oral: 1 } }, { strict: true }),
+      PresetValidationError,
+    );
+    assert.throws(
+      () => normalizeSubjectPresetValues({ hours: 21, weighting: { written: 1, oral: 1 } }, { strict: true }),
+      PresetValidationError,
+    );
   });
 
   it('bereinigt widersprüchliche und inaktive erweiterte Gewichtungs-Flags', () => {

@@ -4,6 +4,12 @@ Kurzbeschreibung der wesentlichen Änderungen pro **Build** (`PHIX_BUILD` in [`A
 
 Ältere Builds (vor 434): siehe Git-Historie (`git log --oneline`).
 
+## Build 578 (2026-12-25)
+
+Optionale Wochenstunden in Fachpresets:
+- **Frontend & Backend**: Leere Wochenstunden werden nun als `null` gespeichert statt still auf `2` zurückgesetzt zu werden (`subject-presets.js`, `subjectPresets.js`).
+- **UI & Anwendung**: `PresetsView` blendet das WStd.-Badge bei leeren Wochenstunden aus; `PresetEditModal` erlaubt das Leerlassen des Feldes; beim Anwenden bleibt die bisherige Stundenzahl des Fachs unverändert.
+
 ## Build 577 (2026-12-25)
 
 Fix beim Speichern/Duplizieren von Fachpresets:

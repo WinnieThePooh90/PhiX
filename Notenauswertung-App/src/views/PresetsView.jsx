@@ -316,9 +316,11 @@ export default function PresetsView() {
                           Kursstufe
                         </span>
                       )}
-                      <span className="preset-card-badge">
-                        {v.hours ?? 2} WStd.
-                      </span>
+                      {v.hours != null && Number(v.hours) > 0 && (
+                        <span className="preset-card-badge">
+                          {v.hours} WStd.
+                        </span>
+                      )}
                     </div>
                   </div>
 

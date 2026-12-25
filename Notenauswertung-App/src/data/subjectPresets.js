@@ -68,8 +68,13 @@ function clampInt(raw, min, max, fallback) {
 export function normalizePresetValues(rawValues) {
   const src = rawValues && typeof rawValues === 'object' ? rawValues : {};
   const kursstufe = src.kursstufe === true;
-  const rawHours = src.hours === undefined || src.hours === null || src.hours === '' ? 2 : Number(src.hours);
-  const hours = Number.isFinite(rawHours) && rawHours >= 1 ? Math.min(20, Math.round(rawHours)) : 2;
+  let hours = null;
+  if (src.hours !== undefined && src.hours !== null && String(src.hours).trim() !== '') {
+    const rawHours = Number(String(src.hours).replace(',', '.'));
+    if (Number.isFinite(rawHours) && rawHours >= 1) {
+      hours = Math.min(20, Math.round(rawHours));
+    }
+  }
   const gradeSystem = normalizeCourseGradeSystem(src.gradeSystem ?? (kursstufe ? 'points' : 'classic'));
 
   const w = src.weighting && typeof src.weighting === 'object' ? src.weighting : {};
@@ -346,6 +351,7 @@ export function applySubjectPresetToConfig(currentConfig, preset) {
     ...currentConfig,
     ...normalized,
     subject: normalized.subject || currentConfig?.subject || '',
+    hours: normalized.hours != null ? normalized.hours : currentConfig?.hours,
     weighting: {
       ...currentWeighting,
       ...normalized.weighting,
